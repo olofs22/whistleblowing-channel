@@ -46,6 +46,9 @@ If a secret is ever committed, revoke it. Removing it from the code is not enoug
 Known vulnerabilities in dependencies are checked every Monday and when a lock file changes
 ([audit.yml](.github/workflows/audit.yml)).
 
+Dependabot opens pull requests for dependency updates every Monday, and for security fixes as soon as they are available
+([dependabot.yml](.github/dependabot.yml)). Nothing is merged automatically.
+
 ## Milestones
 1. Foundation: workspace, Angular with English and Swedish builds, Docker Compose, CI.
 2. Submit a report and receive a receipt code, with encryption.

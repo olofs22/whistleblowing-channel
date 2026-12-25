@@ -1,0 +1,53 @@
+# Security updates ignore the schedule and the cooldown.
+# The cooldown gives time to discover hijacked releases before they reach this repository.
+# Minor and patch updates share a pull request. Major updates get one each, because they are likelier to break something.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /backend
+    schedule: &weekly
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Stockholm
+    cooldown: &cooldown
+      default-days: 7
+    commit-message: &message
+      prefix: build
+      include: scope
+    groups:
+      rust:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule: *weekly
+    cooldown: *cooldown
+    commit-message: *message
+    groups:
+      # Angular packages must have matching versions, also in major updates.
+      angular:
+        patterns: ["@angular/*", "angular-eslint"]
+      npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories: [/backend, /web]
+    schedule: *weekly
+    cooldown: *cooldown
+    commit-message: *message
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: *weekly
+    cooldown: *cooldown
+    commit-message: *message
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: *weekly
+    cooldown: *cooldown
+    commit-message: *message
+    groups:
+      actions:
+        patterns: ["*"]
