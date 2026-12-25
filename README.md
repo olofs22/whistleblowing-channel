@@ -18,3 +18,7 @@ Rust (Axum, SQLx, PostgreSQL) and Angular with Tailwind. The interface is planne
 3. Follow-up with the code, and messages.
 4. Case handler view, deadlines, passkeys.
 5. Audit log, retention, DPIA template, accessibility review.
+
+## Contributing
+- Follow the [Git rules](docs/guidelines/code.md#git) and the [pull request template](docs/pull_request_template.md).
+- Never include "Generated with Claude" or similar text in commits, pull requests or files, and never add Claude as a co-author.
