@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO reports (case_id, what_happened, where_and_when, reporter_identity)\n             VALUES ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Bytea",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "653066b3e22cddd594e4e1bdcef426a84f9219e9a5f2dcd7a5e5f93b889c9ddb"
+}

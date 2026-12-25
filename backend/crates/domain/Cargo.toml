@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 chrono = { version = "0.4.46", default-features = false, features = ["std"] }
+thiserror = "2.0.24"
 
 [lints]
 workspace = true

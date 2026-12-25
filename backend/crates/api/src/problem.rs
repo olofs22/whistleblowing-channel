@@ -25,6 +25,38 @@ impl Problem {
         )
     }
 
+    pub fn invalid_request() -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            "invalid_request",
+            "Invalid request",
+        )
+    }
+
+    pub fn payload_too_large() -> Self {
+        Self::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "payload_too_large",
+            "Payload too large",
+        )
+    }
+
+    pub fn report_empty() -> Self {
+        Self::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "report_empty",
+            "The report does not say what happened",
+        )
+    }
+
+    pub fn report_too_long() -> Self {
+        Self::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "report_too_long",
+            "A text in the report is too long",
+        )
+    }
+
     fn new(status: StatusCode, code: &'static str, title: &'static str) -> Self {
         Self {
             status: status.as_u16(),

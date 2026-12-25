@@ -20,6 +20,21 @@ impl Database {
             .connect_lazy(url)?;
         Ok(Self { pool })
     }
+
+    /// Brings the schema up to date.
+    pub async fn migrate(&self) -> Result<(), sqlx::migrate::MigrateError> {
+        sqlx::migrate!().run(&self.pool).await
+    }
+
+    pub(crate) fn pool(&self) -> &PgPool {
+        &self.pool
+    }
+}
+
+impl From<PgPool> for Database {
+    fn from(pool: PgPool) -> Self {
+        Self { pool }
+    }
 }
 
 impl ReadinessProbe for Database {

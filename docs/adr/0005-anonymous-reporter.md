@@ -1,6 +1,6 @@
 # 0005 Reporters get a receipt code, not an account
 
-Status: Proposed · 2026-12-25
+Status: Accepted · 2026-12-25
 
 ## Context
 An account or email address links the report to a person.

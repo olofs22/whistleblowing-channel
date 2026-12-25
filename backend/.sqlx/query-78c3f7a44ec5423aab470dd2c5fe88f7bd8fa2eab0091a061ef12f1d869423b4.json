@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO cases (id, received_on, receipt_code_hash) VALUES ($1, $2, $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "78c3f7a44ec5423aab470dd2c5fe88f7bd8fa2eab0091a061ef12f1d869423b4"
+}

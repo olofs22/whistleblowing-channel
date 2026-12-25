@@ -5,3 +5,5 @@ export type { GetLiveness$Params as GetLiveness$Params } from './fn/health/get-l
 export { getLiveness as getLiveness } from './fn/health/get-liveness';
 export type { GetReadiness$Params as GetReadiness$Params } from './fn/health/get-readiness';
 export { getReadiness as getReadiness } from './fn/health/get-readiness';
+export type { SubmitReport$Params as SubmitReport$Params } from './fn/reports/submit-report';
+export { submitReport as submitReport } from './fn/reports/submit-report';

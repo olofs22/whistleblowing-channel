@@ -57,6 +57,72 @@
           }
         }
       }
+    },
+    "/api/reports": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Submit a report without an account.",
+        "operationId": "submitReport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmittedReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -99,6 +165,47 @@
         "enum": [
           "ok"
         ]
+      },
+      "SubmitReportRequest": {
+        "type": "object",
+        "required": [
+          "whatHappened"
+        ],
+        "properties": {
+          "reporterIdentity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name or contact details. Only sent if the reporter chooses to give them.",
+            "maxLength": 500
+          },
+          "whatHappened": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1
+          },
+          "whereAndWhen": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          }
+        },
+        "additionalProperties": false
+      },
+      "SubmittedReport": {
+        "type": "object",
+        "required": [
+          "receiptCode"
+        ],
+        "properties": {
+          "receiptCode": {
+            "type": "string",
+            "description": "20 characters. Shown once and cannot be recovered."
+          }
+        }
       }
     }
   },
@@ -106,6 +213,10 @@
     {
       "name": "health",
       "description": "Service status"
+    },
+    {
+      "name": "reports",
+      "description": "For reporters, without an account"
     }
   ]
 }
