@@ -1,6 +1,6 @@
 # 0003 Axum, SQLx and PostgreSQL
 
-Status: Proposed · 2026-12-25
+Status: Accepted · 2026-12-25
 
 ## Context
 We want a fast, type-safe backend with explicit SQL.
