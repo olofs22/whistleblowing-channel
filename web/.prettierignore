@@ -2,3 +2,5 @@ dist/
 .angular/
 package-lock.json
 *.xlf
+playwright-report/
+test-results/
