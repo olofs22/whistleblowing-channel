@@ -31,11 +31,12 @@ Every pull request runs these checks in GitHub Actions ([ci.yml](.github/workflo
 
 | Job | Checks | Run it locally |
 |-----|--------|----------------|
-| Backend | Formatting, Clippy, tests | In `backend/`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` |
-| Web | Formatting, lint, types, unit tests, build of every language | In `web/`: `npm run format:check`, `npm run lint`, `npx tsc -p e2e`, `npm test -- --watch=false`, `npm run build` |
+| Backend | Formatting, Clippy, tests, `openapi.json` is up to date | In `backend/`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` |
+| Web | API client is up to date, formatting, lint, types, unit tests, build of every language | In `web/`: `npm run format:check`, `npm run lint`, `npx tsc -p e2e`, `npm test -- --watch=false`, `npm run build` |
 | End-to-end and smoke | Browser tests with accessibility checks, behaviour when the database or API is down, no visitor data in logs | Start Docker Compose, then `npm run e2e` in `web/` and `bash scripts/smoke.sh` in the root |
 
 Before the first browser test, run `npx playwright install --only-shell chromium` in `web/`.
+To refresh `openapi.json` and the API client, see the [web README](web/README.md#changing-the-api).
 The smoke test stops the database and the API. Run `docker compose up -d` afterwards to start them again.
 
 Known vulnerabilities in dependencies are checked every Monday and when a lock file changes
