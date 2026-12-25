@@ -37,6 +37,8 @@ See [ADR 0004](../adr/0004-encryption.md).
 ### Notes
 - Encryption does not hide length: the length of a ciphertext reveals the length of the text.
 - Only dates are stored, but the way the database stores rows can still reveal the order of reports within a day.
+- Someone who can write to the database can delete the last messages of a case without a trace, until there is an audit log
+  (ADR 0008). Changed, moved and re-attributed messages are noticed, and so are changed dates.
 - **Before public hosting:** behind an HTTPS proxy, every visitor seems to have the proxy's address and shares one rate
   limit. nginx must then read the real address with `real_ip`, trust only that proxy, and still never log addresses.
 

@@ -23,6 +23,14 @@ pub struct StoredCase {
     pub messages: Vec<Message>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AddedMessage {
+    Added,
+    CaseNotFound,
+    /// The reporter has sent as many messages as a case can hold.
+    CaseFull,
+}
+
 /// What a reporter can do with a receipt code.
 pub trait ReporterCases: Send + Sync {
     fn find(
@@ -30,12 +38,12 @@ pub trait ReporterCases: Send + Sync {
         code: ReceiptCodeHash,
     ) -> impl Future<Output = Result<Option<StoredCase>, PortError>> + Send;
 
-    /// Returns `false` if there is no such case. Must encrypt the text before it leaves the process (ADR 0004).
+    /// Must keep to `MAX_REPORTER_MESSAGES`, also for simultaneous messages, and encrypt the text before it leaves the process (ADR 0004).
     fn add_message(
         &self,
         code: ReceiptCodeHash,
         message: Message,
-    ) -> impl Future<Output = Result<bool, PortError>> + Send;
+    ) -> impl Future<Output = Result<AddedMessage, PortError>> + Send;
 }
 
 /// Leaves out the report itself, so that a stolen code does not reveal it.
@@ -51,6 +59,8 @@ pub enum FollowUpError {
     /// Also used for texts that cannot be codes, so that the answer says nothing about the format.
     #[error("no case has this receipt code")]
     CaseNotFound,
+    #[error("the case cannot hold more messages from the reporter")]
+    CaseFull,
     #[error(transparent)]
     Port(#[from] PortError),
 }
@@ -91,10 +101,10 @@ impl<S: ReporterCases, R: ReceiptCodes, C: Clock> FollowUp<S, R, C> {
             sent_on: self.clock.today(),
             text,
         };
-        if self.cases.add_message(self.hash(code)?, message).await? {
-            Ok(())
-        } else {
-            Err(FollowUpError::CaseNotFound)
+        match self.cases.add_message(self.hash(code)?, message).await? {
+            AddedMessage::Added => Ok(()),
+            AddedMessage::CaseNotFound => Err(FollowUpError::CaseNotFound),
+            AddedMessage::CaseFull => Err(FollowUpError::CaseFull),
         }
     }
 
@@ -149,12 +159,12 @@ mod tests {
             &self,
             code: ReceiptCodeHash,
             message: Message,
-        ) -> Result<bool, PortError> {
-            let found = code.0[0] == b'1';
-            if found {
-                self.0.lock().unwrap().push(message);
+        ) -> Result<AddedMessage, PortError> {
+            if code.0[0] != b'1' {
+                return Ok(AddedMessage::CaseNotFound);
             }
-            Ok(found)
+            self.0.lock().unwrap().push(message);
+            Ok(AddedMessage::Added)
         }
     }
 

@@ -77,6 +77,10 @@
         <source>Many requests have been made from your network. Wait a few minutes and try again.</source>
         <target>Många försök har gjorts från ditt nätverk. Vänta några minuter och försök igen.</target>
       </trans-unit>
+      <trans-unit id="followUp.error.caseFull" datatype="html">
+        <source>This case cannot take more messages from you. You can still read it here. Send a new report if you need to tell us more.</source>
+        <target>Ärendet kan inte ta emot fler meddelanden från dig. Du kan fortfarande läsa det här. Skicka en ny rapport om du behöver berätta mer.</target>
+      </trans-unit>
       <trans-unit id="followUp.error.unavailable" datatype="html">
         <source>The service did not answer as it should. Try again in a moment.</source>
         <target>Tjänsten svarade inte som den skulle. Försök igen om en stund.</target>

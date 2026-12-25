@@ -73,6 +73,7 @@ describe('FollowUpPage', () => {
 
   it.each([
     [404, 'case_not_found', 'cannot find a case'],
+    [409, 'case_full', 'cannot take more messages'],
     [503, 'service_unavailable', 'did not answer'],
     [404, 'not_found', 'did not answer'],
     [429, undefined, 'Many requests'],
@@ -84,6 +85,20 @@ describe('FollowUpPage', () => {
       .flush(code ? { status, code, title: '' } : null, { status, statusText: 'Error' });
     await settle();
     expect(alert()).toContain(message);
+  });
+
+  it('uses the code that opened the case, even if the field has changed since', async () => {
+    await write('input', 'ABCD-EFGH');
+    await submit();
+    await write('input', 'something else');
+    http.expectOne(viewCase.PATH).flush(CASE);
+    await settle();
+    await write('textarea', 'The old one');
+    await submit();
+    const request = http.expectOne(sendMessage.PATH);
+    expect(request.request.body).toEqual({ receiptCode: 'ABCD-EFGH', text: 'The old one' });
+    request.flush(null, { status: 503, statusText: 'Error' });
+    await settle();
   });
 
   it('sends a message and shows the updated case', async () => {
