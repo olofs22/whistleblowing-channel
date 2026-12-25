@@ -42,3 +42,6 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Extracted source messages, only used to update the translations
+/src/locale/messages.xlf

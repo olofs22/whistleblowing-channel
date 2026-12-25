@@ -1,1 +1,19 @@
-/* You can add global styles to this file, and also import other style files */
+@import 'tailwindcss';
+
+@theme {
+  --color-brand-600: oklch(0.45 0.12 255);
+  --color-brand-700: oklch(0.38 0.11 255);
+  --color-neutral-100: oklch(0.96 0.005 255);
+  --color-neutral-800: oklch(0.28 0.01 255);
+  --color-warning-100: oklch(0.95 0.06 85);
+  --color-warning-800: oklch(0.42 0.09 70);
+  --color-danger-100: oklch(0.94 0.04 25);
+  --color-danger-800: oklch(0.42 0.15 27);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+}

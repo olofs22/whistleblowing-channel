@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+  <file source-language="en" target-language="sv" datatype="plaintext" original="ng2.template">
+    <body>
+      <trans-unit id="home.pageTitle" datatype="html">
+        <source>Start – Whistleblowing channel</source>
+        <target>Start – Visselblåsarkanal</target>
+      </trans-unit>
+      <trans-unit id="notFound.pageTitle" datatype="html">
+        <source>Page not found – Whistleblowing channel</source>
+        <target>Sidan hittades inte – Visselblåsarkanal</target>
+      </trans-unit>
+      <trans-unit id="app.name" datatype="html">
+        <source>Whistleblowing channel</source>
+        <target>Visselblåsarkanal</target>
+        <note priority="1" from="meaning">Site name, links to the start page</note>
+      </trans-unit>
+      <trans-unit id="notFound.title" datatype="html">
+        <source>Page not found</source>
+        <target>Sidan hittades inte</target>
+      </trans-unit>
+      <trans-unit id="notFound.description" datatype="html">
+        <source>The address may be wrong, or the page may have been removed.</source>
+        <target>Adressen kan vara fel, eller så har sidan tagits bort.</target>
+      </trans-unit>
+      <trans-unit id="notFound.home" datatype="html">
+        <source>Go to the start page</source>
+        <target>Gå till startsidan</target>
+      </trans-unit>
+      <trans-unit id="home.title" datatype="html">
+        <source>Report misconduct at work</source>
+        <target>Rapportera missförhållanden på jobbet</target>
+      </trans-unit>
+      <trans-unit id="home.intro" datatype="html">
+        <source>This service will let you report misconduct and follow what happens to your report. You will not have to give your name.</source>
+        <target>Här ska du kunna rapportera missförhållanden och följa vad som händer med din rapport. Du kommer inte att behöva uppge ditt namn.</target>
+      </trans-unit>
+      <trans-unit id="home.demoTitle" datatype="html">
+        <source>This is a demonstration</source>
+        <target>Det här är en demonstration</target>
+      </trans-unit>
+      <trans-unit id="home.demoDescription" datatype="html">
+        <source>You cannot submit reports yet. The service has had no legal or security review and must not be used for real cases.</source>
+        <target>Det går inte att lämna rapporter än. Tjänsten har inte granskats juridiskt eller säkerhetsmässigt och får inte användas för verkliga ärenden.</target>
+      </trans-unit>
+      <trans-unit id="languageSwitcher.label" datatype="html">
+        <source>Language</source>
+        <target>Språk</target>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>
