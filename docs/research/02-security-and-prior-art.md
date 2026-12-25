@@ -28,6 +28,7 @@ See [ADR 0004](../adr/0004-encryption.md).
 |--------|------------|---------------|
 | Stolen database dump | Encrypted content, master key outside the database | Metadata: dates, status, the length of each text, and the order of reports within a day |
 | Guessed receipt code | 100 bits of randomness, rate limiting | A stolen code shows the dates and messages of the case, but not the report |
+| Flooded case | At most 200 messages from the reporter per case, rate limiting | Many cases can still be created over time |
 | The accused person is an administrator | Per-case access, conflicts of interest block access | Anyone with operational access |
 | Tracing through logs | No IP address or user agent logged for reporters | Network, proxy, employer firewall |
 | File metadata reveals the reporter | Warning and optional removal before upload | The content of the file |

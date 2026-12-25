@@ -48,12 +48,15 @@ reviewed it. The details are in the [threat model](docs/research/02-security-and
 |------------|-----|
 | Reports in a stolen database cannot be read | Every case has its own key, encrypted with a master key kept outside the database ([ADR 0004](docs/adr/0004-encryption.md)) |
 | Receipt codes cannot be guessed or read | 100 random bits. Only a keyed hash is stored ([ADR 0005](docs/adr/0005-anonymous-reporter.md)) |
+| Changed data is noticed | The encryption covers the receipt code, the dates, and the sender and order of messages. If one is changed in the database, the case gives an error instead of false information ([ADR 0011](docs/adr/0011-bind-case-key-to-receipt-code.md)) |
 | Visitors are not traced | No IP address or browser details in logs or database. Only the date of a report is stored, not the time |
 | Hostile content cannot run | Strict Content Security Policy, and no scripts or fonts from other domains |
-| Floods are slowed down | Rate limits, with addresses in memory only |
+| Floods are slowed down | Rate limits, with addresses in memory only. A reporter can send at most 200 messages per case |
+| Shared computers | The back button does not bring back an open case, a report or a receipt code after leaving the site. Tested in Chromium only |
 
 **What it does not protect against:** someone who takes over the running server, a monitored device or network, or a report
-whose content reveals who wrote it. Dates and the length of texts can be read in the database.
+whose content reveals who wrote it. Dates and the length of texts can be read in the database, and someone who can write
+to it can delete the last messages of a case without a trace until there is an audit log.
 
 ### Confidentiality
 The Whistleblower Act has a duty of confidentiality about identities (R13), and only designated people may have access (R9).
