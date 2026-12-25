@@ -52,7 +52,7 @@ reviewed it. The details are in the [threat model](docs/research/02-security-and
 | Visitors are not traced | No IP address or browser details in logs or database. Only the date of a report is stored, not the time |
 | Hostile content cannot run | Strict Content Security Policy, and no scripts or fonts from other domains |
 | Floods are slowed down | Rate limits, with addresses in memory only. A reporter can send at most 200 messages per case |
-| Shared computers | The back button does not bring back an open case, a report or a receipt code after leaving the site. Tested in Chromium only |
+| Shared computers | The back button does not bring back an open case, a report or a receipt code after leaving the site. Tested with an open case, in Chromium only |
 
 **What it does not protect against:** someone who takes over the running server, a monitored device or network, or a report
 whose content reveals who wrote it. Dates and the length of texts can be read in the database, and someone who can write
