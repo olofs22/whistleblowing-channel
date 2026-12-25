@@ -2,21 +2,8 @@ use std::future::Future;
 
 use chrono::NaiveDate;
 use domain::{receipt_code::ReceiptCode, report::Report};
-use thiserror::Error;
 
-pub trait Clock: Send + Sync {
-    /// The current date in Swedish time.
-    fn today(&self) -> NaiveDate;
-}
-
-/// Identifies a receipt code without revealing it. Safe to store.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub struct ReceiptCodeHash(pub [u8; 32]);
-
-pub trait ReceiptCodes: Send + Sync {
-    fn generate(&self) -> Result<ReceiptCode, PortError>;
-    fn hash(&self, code: &ReceiptCode) -> ReceiptCodeHash;
-}
+use crate::ports::{Clock, PortError, ReceiptCodeHash, ReceiptCodes};
 
 pub struct NewCase {
     /// Only the date is kept. An exact time could help identify the reporter.
@@ -28,17 +15,6 @@ pub struct NewCase {
 pub trait CaseStore: Send + Sync {
     /// Implementations must encrypt the report before it leaves the process (ADR 0004).
     fn create(&self, case: NewCase) -> impl Future<Output = Result<(), PortError>> + Send;
-}
-
-/// Something outside the application failed. The cause must not contain anything confidential.
-#[derive(Debug, Error)]
-#[error("{0}")]
-pub struct PortError(#[source] Box<dyn std::error::Error + Send + Sync>);
-
-impl PortError {
-    pub fn new(cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
-        Self(cause.into())
-    }
 }
 
 pub struct SubmitReport<S, R, C> {
