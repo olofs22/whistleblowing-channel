@@ -6,14 +6,13 @@
         <source>Start – Whistleblowing channel</source>
         <target>Start – Visselblåsarkanal</target>
       </trans-unit>
+      <trans-unit id="report.pageTitle" datatype="html">
+        <source>Submit a report – Whistleblowing channel</source>
+        <target>Lämna en rapport – Visselblåsarkanal</target>
+      </trans-unit>
       <trans-unit id="notFound.pageTitle" datatype="html">
         <source>Page not found – Whistleblowing channel</source>
         <target>Sidan hittades inte – Visselblåsarkanal</target>
-      </trans-unit>
-      <trans-unit id="app.name" datatype="html">
-        <source>Whistleblowing channel</source>
-        <target>Visselblåsarkanal</target>
-        <note priority="1" from="meaning">Site name, links to the start page</note>
       </trans-unit>
       <trans-unit id="notFound.title" datatype="html">
         <source>Page not found</source>
@@ -27,25 +26,42 @@
         <source>Go to the start page</source>
         <target>Gå till startsidan</target>
       </trans-unit>
+      <trans-unit id="app.name" datatype="html">
+        <source>Whistleblowing channel</source>
+        <target>Visselblåsarkanal</target>
+        <note priority="1" from="meaning">Site name, links to the start page</note>
+      </trans-unit>
       <trans-unit id="home.title" datatype="html">
         <source>Report misconduct at work</source>
         <target>Rapportera missförhållanden på jobbet</target>
-      </trans-unit>
-      <trans-unit id="home.intro" datatype="html">
-        <source>This service will let you report misconduct and follow what happens to your report. You will not have to give your name.</source>
-        <target>Här ska du kunna rapportera missförhållanden och följa vad som händer med din rapport. Du kommer inte att behöva uppge ditt namn.</target>
       </trans-unit>
       <trans-unit id="home.demoTitle" datatype="html">
         <source>This is a demonstration</source>
         <target>Det här är en demonstration</target>
       </trans-unit>
       <trans-unit id="home.demoDescription" datatype="html">
-        <source>You cannot submit reports yet. The service has had no legal or security review and must not be used for real cases.</source>
-        <target>Det går inte att lämna rapporter än. Tjänsten har inte granskats juridiskt eller säkerhetsmässigt och får inte användas för verkliga ärenden.</target>
+        <source>Do not enter real information. The service has had no legal or security review and must not be used for real cases.</source>
+        <target>Skriv inte in verkliga uppgifter. Tjänsten har inte granskats juridiskt eller säkerhetsmässigt och får inte användas för verkliga ärenden.</target>
       </trans-unit>
-      <trans-unit id="languageSwitcher.label" datatype="html">
-        <source>Language</source>
-        <target>Språk</target>
+      <trans-unit id="home.intro" datatype="html">
+        <source>Tell us what happened, step by step. You do not have to give your name. When you have sent the report, you get a receipt code for your case.</source>
+        <target>Berätta vad som har hänt, steg för steg. Du behöver inte uppge ditt namn. När du har skickat rapporten får du en kvittokod till ditt ärende.</target>
+      </trans-unit>
+      <trans-unit id="home.privacyTitle" datatype="html">
+        <source>Before you start</source>
+        <target>Innan du börjar</target>
+      </trans-unit>
+      <trans-unit id="home.privacy" datatype="html">
+        <source>We do not store your IP address. Your employer&apos;s network may still show that you visited this site. Use a private device and network if this worries you.</source>
+        <target>Vi sparar inte din IP-adress. Det kan ändå synas i arbetsgivarens nätverk att du har besökt webbplatsen. Använd en privat enhet och ett privat nätverk om det oroar dig.</target>
+      </trans-unit>
+      <trans-unit id="home.language" datatype="html">
+        <source>Choose a language first. If you switch later, the text you have written is lost.</source>
+        <target>Välj språk först. Om du byter senare försvinner texten du har skrivit.</target>
+      </trans-unit>
+      <trans-unit id="home.start" datatype="html">
+        <source>Start a report</source>
+        <target>Börja rapportera</target>
       </trans-unit>
       <trans-unit id="serviceStatus.ok" datatype="html">
         <source>The service is working.</source>
@@ -58,6 +74,139 @@
       <trans-unit id="serviceStatus.checking" datatype="html">
         <source>Checking the service…</source>
         <target>Kontrollerar tjänsten …</target>
+      </trans-unit>
+      <trans-unit id="receipt.sent" datatype="html">
+        <source>Your report has been sent.</source>
+        <target>Din rapport är skickad.</target>
+      </trans-unit>
+      <trans-unit id="receipt.warning" datatype="html">
+        <source>Save this code now. It is shown only once and cannot be recovered.</source>
+        <target>Spara koden nu. Den visas bara en gång och kan inte återskapas.</target>
+      </trans-unit>
+      <trans-unit id="receipt.usage" datatype="html">
+        <source>The code is the only way back to your case. Anyone who has it can read the case, so keep it private. In this demonstration you cannot follow the case yet.</source>
+        <target>Koden är enda vägen tillbaka till ditt ärende. Alla som har den kan läsa ärendet, så håll den för dig själv. I den här demonstrationen går det inte att följa ärendet än.</target>
+      </trans-unit>
+      <trans-unit id="receipt.saved" datatype="html">
+        <source>I have saved the code</source>
+        <target>Jag har sparat koden</target>
+      </trans-unit>
+      <trans-unit id="receipt.done" datatype="html">
+        <source>Go to the start page</source>
+        <target>Gå till startsidan</target>
+      </trans-unit>
+      <trans-unit id="report.error.sendFailed" datatype="html">
+        <source>We could not send the report. Your text is still here. Try again in a moment.</source>
+        <target>Vi kunde inte skicka rapporten. Din text finns kvar. Försök igen om en stund.</target>
+      </trans-unit>
+      <trans-unit id="report.error.tooMany" datatype="html">
+        <source>Many reports have been sent from your network. Your text is still here. Wait a few minutes and try again.</source>
+        <target>Många rapporter har skickats från ditt nätverk. Din text finns kvar. Vänta några minuter och försök igen.</target>
+      </trans-unit>
+      <trans-unit id="report.error.empty" datatype="html">
+        <source>Describe what happened.</source>
+        <target>Beskriv vad som har hänt.</target>
+      </trans-unit>
+      <trans-unit id="report.error.tooLongOnServer" datatype="html">
+        <source>A text is too long. Go back and shorten it.</source>
+        <target>En text är för lång. Gå tillbaka och korta ner den.</target>
+      </trans-unit>
+      <trans-unit id="report.error.tooLong" datatype="html">
+        <source>The text is too long. Characters to remove: <x id="excess" equiv-text="excess"/>.</source>
+        <target>Texten är för lång. Antal tecken att ta bort: <x id="excess" equiv-text="excess"/>.</target>
+      </trans-unit>
+      <trans-unit id="receipt.title" datatype="html">
+        <source>Save your receipt code</source>
+        <target>Spara din kvittokod</target>
+      </trans-unit>
+      <trans-unit id="report.progress" datatype="html">
+        <source>Step <x id="INTERPOLATION" equiv-text="{{ stepNumber() }}"/> of <x id="INTERPOLATION_1" equiv-text="{{ stepCount }}"/></source>
+        <target>Steg <x id="INTERPOLATION" equiv-text="{{ stepNumber() }}"/> av <x id="INTERPOLATION_1" equiv-text="{{ stepCount }}"/></target>
+        <note priority="1" from="meaning">Progress in the report form</note>
+      </trans-unit>
+      <trans-unit id="report.what.title" datatype="html">
+        <source>What happened?</source>
+        <target>Vad har hänt?</target>
+      </trans-unit>
+      <trans-unit id="report.what.label" datatype="html">
+        <source>Describe what happened</source>
+        <target>Beskriv vad som har hänt</target>
+      </trans-unit>
+      <trans-unit id="report.what.hint" datatype="html">
+        <source>Write in your own words. Leave out personal details that do not matter.</source>
+        <target>Skriv med egna ord. Utelämna personuppgifter som inte har betydelse.</target>
+      </trans-unit>
+      <trans-unit id="report.where.title" datatype="html">
+        <source>Where and when did it happen?</source>
+        <target>Var och när hände det?</target>
+      </trans-unit>
+      <trans-unit id="report.where.label" datatype="html">
+        <source>Place and time (optional)</source>
+        <target>Plats och tid (frivilligt)</target>
+      </trans-unit>
+      <trans-unit id="report.where.hint" datatype="html">
+        <source>An approximate answer is fine.</source>
+        <target>Det räcker med ett ungefärligt svar.</target>
+      </trans-unit>
+      <trans-unit id="report.name.title" datatype="html">
+        <source>Do you want to give your name?</source>
+        <target>Vill du uppge ditt namn?</target>
+      </trans-unit>
+      <trans-unit id="report.name.label" datatype="html">
+        <source>Name or contact details (optional)</source>
+        <target>Namn eller kontaktuppgifter (frivilligt)</target>
+      </trans-unit>
+      <trans-unit id="report.name.hint" datatype="html">
+        <source>Leave this empty if you do not want to say who you are. The content of your report can still reveal it.</source>
+        <target>Lämna fältet tomt om du inte vill berätta vem du är. Innehållet i rapporten kan ändå avslöja det.</target>
+      </trans-unit>
+      <trans-unit id="report.review.title" datatype="html">
+        <source>Check your report</source>
+        <target>Kontrollera din rapport</target>
+      </trans-unit>
+      <trans-unit id="report.review.description" datatype="html">
+        <source>Nothing has been sent yet. You cannot change the report after you send it.</source>
+        <target>Inget har skickats än. Du kan inte ändra rapporten när du har skickat den.</target>
+      </trans-unit>
+      <trans-unit id="report.review.what" datatype="html">
+        <source>What happened</source>
+        <target>Vad som har hänt</target>
+      </trans-unit>
+      <trans-unit id="report.review.where" datatype="html">
+        <source>Where and when</source>
+        <target>Var och när</target>
+      </trans-unit>
+      <trans-unit id="report.review.name" datatype="html">
+        <source>Name or contact details</source>
+        <target>Namn eller kontaktuppgifter</target>
+      </trans-unit>
+      <trans-unit id="report.back" datatype="html">
+        <source>Back</source>
+        <target>Tillbaka</target>
+      </trans-unit>
+      <trans-unit id="report.next" datatype="html">
+        <source>Continue</source>
+        <target>Fortsätt</target>
+      </trans-unit>
+      <trans-unit id="report.sending" datatype="html">
+        <source>Sending…</source>
+        <target>Skickar …</target>
+      </trans-unit>
+      <trans-unit id="report.send" datatype="html">
+        <source>Send the report</source>
+        <target>Skicka rapporten</target>
+      </trans-unit>
+      <trans-unit id="report.review.notGiven" datatype="html">
+        <source>Not given</source>
+        <target>Inte angivet</target>
+      </trans-unit>
+      <trans-unit id="report.leave" datatype="html">
+        <source>If you leave this page, your text or receipt code will be lost. Do you want to leave?</source>
+        <target>Om du lämnar sidan försvinner din text eller kvittokod. Vill du lämna sidan?</target>
+      </trans-unit>
+      <trans-unit id="languageSwitcher.label" datatype="html">
+        <source>Language</source>
+        <target>Språk</target>
       </trans-unit>
     </body>
   </file>
