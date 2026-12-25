@@ -1,0 +1,50 @@
+name: whistleblowing-channel
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: whistleblowing
+      POSTGRES_DB: whistleblowing
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set a password}
+    volumes:
+      - db-data:/var/lib/postgresql
+    networks: [backend]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U whistleblowing]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: backend
+    environment:
+      BIND_ADDRESS: 0.0.0.0:3000
+      DATABASE_URL: postgres://whistleblowing:${POSTGRES_PASSWORD}@db/whistleblowing
+    networks: [backend, frontend]
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  web:
+    build: web
+    # Local use only. Public hosting needs HTTPS in front.
+    ports: ["127.0.0.1:8080:8080"]
+    networks: [frontend]
+    depends_on: [api]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+networks:
+  # The database has no route to the internet.
+  backend:
+    internal: true
+  frontend:
+
+volumes:
+  db-data:
