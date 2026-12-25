@@ -3,8 +3,15 @@
 // Clippy only recognizes test functions, not the helpers around them.
 #![allow(clippy::unwrap_used)]
 
-use application::submit_report::{CaseStore, NewCase, ReceiptCodeHash};
-use domain::report::Report;
+use application::{
+    follow_up::{Message, ReporterCases},
+    ports::ReceiptCodeHash,
+    submit_report::{CaseStore, NewCase},
+};
+use domain::{
+    message::{Author, MessageText},
+    report::Report,
+};
 use infrastructure::{
     case_store::EncryptedCaseStore,
     database::Database,
@@ -54,7 +61,9 @@ async fn stores_only_ciphertext_that_the_master_key_can_open(pool: PgPool) {
         );
     }
 
-    let key = master_key().open_case_key(id, &key).unwrap();
+    let key = master_key()
+        .open_case_key(id, ReceiptCodeHash([1; 32]), &key)
+        .unwrap();
     let open = |field, data: &[u8]| key.decrypt(field, data).unwrap().to_string();
     assert_eq!(open(Field::WhatHappened, &what), "Bribes");
     assert_eq!(open(Field::WhereAndWhen, &place), "The warehouse");
@@ -105,4 +114,111 @@ async fn deleting_a_case_deletes_its_key_and_report(pool: PgPool) {
     .await
     .unwrap();
     assert_eq!(left, 0);
+}
+
+fn message(author: Author, text: &str) -> Message {
+    Message {
+        author,
+        sent_on: "2027-01-15".parse().unwrap(),
+        text: MessageText::new(text).unwrap(),
+    }
+}
+
+async fn store_with_cases(pool: &PgPool) -> EncryptedCaseStore {
+    let store = EncryptedCaseStore::new(Database::from(pool.clone()), master_key());
+    for hash in [1, 2] {
+        let report = Report::new("Bribes", None, None).unwrap();
+        store.create(case(hash, report)).await.unwrap();
+    }
+    store
+}
+
+#[sqlx::test]
+async fn messages_are_encrypted_and_belong_to_one_case(pool: PgPool) {
+    let store = store_with_cases(&pool).await;
+    let code = ReceiptCodeHash([1; 32]);
+    let messages = [
+        message(Author::Reporter, "The warehouse"),
+        message(Author::CaseHandler, "Which one?"),
+    ];
+    for message in &messages {
+        assert!(store.add_message(code, message.clone()).await.unwrap());
+    }
+
+    let found = store.find(code).await.unwrap().unwrap();
+    assert_eq!(found.received_on, "2027-01-10".parse().unwrap());
+    assert_eq!(found.messages, messages);
+    let other = store.find(ReceiptCodeHash([2; 32])).await.unwrap().unwrap();
+    assert!(other.messages.is_empty());
+
+    let bodies: Vec<Vec<u8>> = sqlx::query_scalar("SELECT body FROM messages")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    for body in bodies {
+        assert!(!body.windows(9).any(|part| part == b"warehouse"));
+    }
+}
+
+#[sqlx::test]
+async fn an_unknown_code_finds_and_stores_nothing(pool: PgPool) {
+    let store = store_with_cases(&pool).await;
+    let code = ReceiptCodeHash([3; 32]);
+    assert!(store.find(code).await.unwrap().is_none());
+    let sent = store
+        .add_message(code, message(Author::Reporter, "Hi"))
+        .await;
+    assert!(!sent.unwrap());
+}
+
+#[sqlx::test]
+async fn simultaneous_messages_are_all_kept(pool: PgPool) {
+    let store = store_with_cases(&pool).await;
+    let code = ReceiptCodeHash([1; 32]);
+    let sending: Vec<_> = (0..5)
+        .map(|n| {
+            let store = store.clone();
+            let message = message(Author::Reporter, &format!("Message {n}"));
+            tokio::spawn(async move { store.add_message(code, message).await })
+        })
+        .collect();
+    for task in sending {
+        assert!(task.await.unwrap().unwrap());
+    }
+    assert_eq!(store.find(code).await.unwrap().unwrap().messages.len(), 5);
+}
+
+#[sqlx::test]
+async fn a_message_that_was_changed_in_the_database_is_not_shown(pool: PgPool) {
+    let store = store_with_cases(&pool).await;
+    let code = ReceiptCodeHash([1; 32]);
+    let sent = message(Author::Reporter, "Hi");
+    store.add_message(code, sent).await.unwrap();
+    sqlx::query("UPDATE messages SET author = 'case_handler'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(store.find(code).await.is_err());
+}
+
+/// Someone who can write to the database, but has no keys, tries to open a case with the code of their own case.
+#[sqlx::test]
+async fn a_receipt_code_cannot_be_moved_to_another_case(pool: PgPool) {
+    let store = store_with_cases(&pool).await;
+    let (victim, own) = (ReceiptCodeHash([1; 32]), ReceiptCodeHash([2; 32]));
+    let secret = message(Author::Reporter, "Hi");
+    store.add_message(victim, secret).await.unwrap();
+    for (from, to) in [(own, [3; 32]), (victim, own.0)] {
+        sqlx::query("UPDATE cases SET receipt_code_hash = $2 WHERE receipt_code_hash = $1")
+            .bind(from.0.as_slice())
+            .bind(to.as_slice())
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    assert!(store.find(own).await.is_err());
+    let sent = store
+        .add_message(own, message(Author::Reporter, "Hi"))
+        .await;
+    assert!(sent.is_err());
 }

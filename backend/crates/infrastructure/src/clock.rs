@@ -1,7 +1,8 @@
-use application::submit_report::Clock;
+use application::ports::Clock;
 use chrono::{DateTime, NaiveDate, Utc};
 use chrono_tz::Europe::Stockholm;
 
+#[derive(Clone, Copy)]
 pub struct SystemClock;
 
 impl Clock for SystemClock {
