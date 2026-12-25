@@ -51,6 +51,7 @@ module.exports = defineConfig([
             'd',
             'data-testid',
             'fieldId',
+            'preserveAspectRatio',
             'variant',
           ],
         },

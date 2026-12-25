@@ -26,16 +26,16 @@ import { ReporterCase } from '../../api/models';
       </div>
     </dl>
 
-    <h2 class="mt-10 text-2xl font-bold tracking-tight" i18n="@@case.messages">Messages</h2>
+    <h2 class="mt-10 text-2xl font-extrabold tracking-tight" i18n="@@case.messages">Messages</h2>
     @if (case().messages.length) {
       <ol class="mt-4 grid gap-4">
         @for (message of case().messages; track $index) {
           <li
-            class="animate-arrive rounded-lg border p-4 shadow-button"
+            class="animate-arrive rounded-3xl border-2 px-5 py-4"
             [class]="
               message.author === 'reporter'
-                ? 'ml-6 border-brand-100 bg-brand-100 sm:ml-16'
-                : 'mr-6 border-ink-soft sm:mr-16'
+                ? 'ml-6 rounded-br-sm border-brand-100 bg-brand-100 sm:ml-16'
+                : 'mr-6 rounded-bl-sm border-ink-soft sm:mr-16'
             "
           >
             <p class="text-base">

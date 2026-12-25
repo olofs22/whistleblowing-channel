@@ -19,7 +19,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
       <input
         #field
         type="text"
-        class="mt-3 block w-full rounded-lg border border-ink-soft bg-white p-3 shadow-inner transition-shadow aria-invalid:border-2 aria-invalid:border-danger-800"
+        class="mt-3 block w-full rounded-2xl border-2 border-ink-soft bg-white px-4 py-3 aria-invalid:border-danger-800"
         autocomplete="off"
         autocapitalize="off"
         spellcheck="false"
@@ -32,7 +32,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
     } @else {
       <textarea
         #field
-        class="mt-3 block w-full rounded-lg border border-ink-soft bg-white p-3 shadow-inner transition-shadow aria-invalid:border-2 aria-invalid:border-danger-800"
+        class="mt-3 block w-full rounded-2xl border-2 border-ink-soft bg-white px-4 py-3 aria-invalid:border-danger-800"
         autocomplete="off"
         spellcheck="false"
         [id]="fieldId()"

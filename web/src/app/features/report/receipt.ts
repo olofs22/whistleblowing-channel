@@ -8,8 +8,9 @@ import { Button } from '../../shared/ui/button';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p class="mt-4" i18n="@@receipt.sent">Your report has been sent.</p>
+    <!-- Looks like a ticket, with a notch on each side. -->
     <p
-      class="mt-6 animate-arrive rounded-lg bg-brand-400 shadow-lifted px-5 py-10 text-center font-mono text-2xl leading-relaxed font-bold wrap-break-word sm:text-3xl"
+      class="relative mt-6 animate-arrive rounded-3xl bg-brand-400 px-8 py-10 before:absolute before:top-1/2 before:-left-4 before:size-8 before:-translate-y-1/2 before:rounded-full before:bg-white after:absolute after:top-1/2 after:-right-4 after:size-8 after:-translate-y-1/2 after:rounded-full after:bg-white text-center font-mono text-2xl leading-relaxed font-bold wrap-break-word sm:text-3xl"
     >
       <span data-testid="receipt-code">{{ groupedCode() }}</span>
     </p>
