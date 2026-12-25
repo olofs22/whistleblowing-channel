@@ -54,7 +54,9 @@ async fn stores_only_ciphertext_that_the_master_key_can_open(pool: PgPool) {
         );
     }
 
-    let key = master_key().open_case_key(id, &key).unwrap();
+    let key = master_key()
+        .open_case_key(id, ReceiptCodeHash([1; 32]), &key)
+        .unwrap();
     let open = |field, data: &[u8]| key.decrypt(field, data).unwrap().to_string();
     assert_eq!(open(Field::WhatHappened, &what), "Bribes");
     assert_eq!(open(Field::WhereAndWhen, &place), "The warehouse");

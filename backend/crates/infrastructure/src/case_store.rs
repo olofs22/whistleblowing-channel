@@ -26,7 +26,7 @@ impl CaseStore for EncryptedCaseStore {
         let id = Uuid::new_v4();
         let (key, encrypted_key) = self
             .master_key
-            .create_case_key(id)
+            .create_case_key(id, case.receipt_code_hash)
             .map_err(PortError::new)?;
         let encrypt = |field, text: Option<&str>| {
             text.map(|text| key.encrypt(field, text))
