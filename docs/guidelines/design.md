@@ -20,6 +20,7 @@ Reporters may be worried. The interface should be calm, clear and honest.
 | `brand-700` | `#00617D` | Links, on white or `brand-100` |
 | `ink` | `#0B2A36` | Text and buttons, on every light surface |
 | `ink-soft` | `#4A6572` | Less important text, on white or `brand-100` |
+| `sun-300` | `#FFD23F` | Decoration only, such as the ball in the whistle |
 | `warning-100`, `warning-800` | see the file | Warnings: surface and text |
 | `danger-100`, `danger-800` | see the file | Errors: surface and text |
 
@@ -37,7 +38,9 @@ The fonts are served from our own origin, never from a font service ([ADR 0009](
 - Shadows are tinted like the brand color, not gray. Use the shadow tokens.
 - Motion runs once, when something appears or the user moves on. Nothing loops.
 - With `prefers-reduced-motion`, nothing moves and everything still works.
-- Decoration, such as the rings on the start page, is hidden from screen readers.
+- Shapes are soft and a little playful: pill buttons, message bubbles, a receipt code on a ticket. Warnings, errors and
+  texts stay plain and serious.
+- Decoration, such as the whistle and its rings on the start page, is hidden from screen readers.
 
 ## Components
 Built, in `web/src/app/shared/ui`:
@@ -49,6 +52,7 @@ Built, in `web/src/app/shared/ui`:
 | `ui-language-switcher` | Links to the same page in the other languages |
 | `ui-page` | The readable column that holds a page's content |
 | `h1[uiTitle]` | Main heading, which can receive focus |
+| `ui-whistle` | Decoration: a whistle that shakes once |
 | `ui-progress` | Colored bar for progress. The step must also be given as text |
 
 Planned: card, deadline badge, timeline, dialog, empty state and alert.
