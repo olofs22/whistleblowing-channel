@@ -16,15 +16,30 @@ services:
       timeout: 3s
       retries: 10
 
+  migrate:
+    build: backend
+    command: [migrate]
+    environment:
+      DATABASE_URL: postgres://whistleblowing:${POSTGRES_PASSWORD}@db/whistleblowing
+    networks: [backend]
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
   api:
     build: backend
     environment:
       BIND_ADDRESS: 0.0.0.0:3000
       DATABASE_URL: postgres://whistleblowing:${POSTGRES_PASSWORD}@db/whistleblowing
+      MASTER_KEY: ${MASTER_KEY:?Set MASTER_KEY in .env, see .env.example}
+      RECEIPT_CODE_KEY: ${RECEIPT_CODE_KEY:?Set RECEIPT_CODE_KEY in .env, see .env.example}
     networks: [backend, frontend]
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
