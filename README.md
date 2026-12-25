@@ -31,6 +31,9 @@ The backend handles text that could expose someone, so mistakes should be found 
 - **Boundaries are enforced.** The domain rules are a crate of their own, without any dependency on the database or the web server
   ([ADR 0002](docs/adr/0002-modular-monolith.md)).
 - **Small attack surface.** The API is one program in an image without a shell or package manager.
+- **Frugal and fast.** The API used about 5 MB of memory when idle in a local test, so a small and cheap server should be
+  enough. No garbage collector pauses the program. This is a bonus: a reporting channel has little traffic, so safety was
+  the main reason. Speed has not been measured or compared with other languages.
 
 The price is slower builds, a steeper learning curve and more code for simple things. Rust does not prevent errors in
 logic or design either, which is why there are tests and reviews.
