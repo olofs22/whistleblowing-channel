@@ -9,6 +9,130 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/follow-up": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Show a case to the reporter. The code is sent in the body, because addresses end up in logs and browser history.",
+        "operationId": "viewCase",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewCaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporterCase"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/follow-up/messages": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Send a message to the case handlers.",
+        "operationId": "sendMessage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health/live": {
       "get": {
         "tags": [
@@ -127,6 +251,26 @@
   },
   "components": {
     "schemas": {
+      "CaseMessage": {
+        "type": "object",
+        "required": [
+          "author",
+          "sentOn",
+          "text"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/MessageAuthor"
+          },
+          "sentOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "HealthStatus": {
         "type": "object",
         "required": [
@@ -137,6 +281,13 @@
             "$ref": "#/components/schemas/ServiceState"
           }
         }
+      },
+      "MessageAuthor": {
+        "type": "string",
+        "enum": [
+          "reporter",
+          "case_handler"
+        ]
       },
       "Problem": {
         "type": "object",
@@ -159,6 +310,57 @@
             "type": "string"
           }
         }
+      },
+      "ReporterCase": {
+        "type": "object",
+        "description": "Does not include the report itself.",
+        "required": [
+          "receivedOn",
+          "acknowledgementDue",
+          "feedbackDue",
+          "messages"
+        ],
+        "properties": {
+          "acknowledgementDue": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day to acknowledge receipt."
+          },
+          "feedbackDue": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day to give feedback."
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseMessage"
+            },
+            "description": "Oldest first."
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "SendMessageRequest": {
+        "type": "object",
+        "required": [
+          "receiptCode",
+          "text"
+        ],
+        "properties": {
+          "receiptCode": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
       },
       "ServiceState": {
         "type": "string",
@@ -206,6 +408,19 @@
             "description": "20 characters. Shown once and cannot be recovered."
           }
         }
+      },
+      "ViewCaseRequest": {
+        "type": "object",
+        "required": [
+          "receiptCode"
+        ],
+        "properties": {
+          "receiptCode": {
+            "type": "string",
+            "description": "Case, spaces and hyphens do not matter."
+          }
+        },
+        "additionalProperties": false
       }
     }
   },

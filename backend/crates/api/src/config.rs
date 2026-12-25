@@ -38,22 +38,23 @@ impl Config {
 
     fn from_values(get: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let required = |name| get(name).ok_or(ConfigError::Missing(name));
-        let master_key = required("MASTER_KEY")?;
-        let receipt_code_key = required("RECEIPT_CODE_KEY")?;
+        let key = |name| {
+            SecretKey::from_hex(&required(name)?)
+                .map_err(|error| ConfigError::InvalidKey(name, error))
+        };
+        let master_key = key("MASTER_KEY")?;
+        let receipt_code_key = key("RECEIPT_CODE_KEY")?;
         if master_key == receipt_code_key {
             return Err(ConfigError::SameKeys);
         }
-        let key = |name, value: &str| {
-            SecretKey::from_hex(value).map_err(|error| ConfigError::InvalidKey(name, error))
-        };
         Ok(Self {
             bind_address: match get("BIND_ADDRESS") {
                 Some(text) => text.parse().map_err(|_| ConfigError::InvalidBindAddress)?,
                 None => DEFAULT_ADDRESS,
             },
             database_url: required("DATABASE_URL")?,
-            master_key: key("MASTER_KEY", &master_key)?,
-            receipt_code_key: key("RECEIPT_CODE_KEY", &receipt_code_key)?,
+            master_key,
+            receipt_code_key,
         })
     }
 }
@@ -110,10 +111,16 @@ mod tests {
 
     #[test]
     fn rejects_the_same_key_for_both_purposes() {
-        let same = "0b".repeat(32);
-        assert_eq!(
-            config(&[("MASTER_KEY", Some(&same))]).err(),
-            Some(ConfigError::SameKeys)
-        );
+        // Written differently, but still the same key.
+        for same in [
+            "0b".repeat(32),
+            "0B".repeat(32),
+            format!(" {} ", "0b".repeat(32)),
+        ] {
+            assert_eq!(
+                config(&[("MASTER_KEY", Some(&same))]).err(),
+                Some(ConfigError::SameKeys)
+            );
+        }
     }
 }
