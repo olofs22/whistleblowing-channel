@@ -1,12 +1,12 @@
 import { Component, LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { LanguageSwitcher } from './language-switcher';
+import { SiteHeader } from './site-header';
 
 @Component({ template: '' })
 class EmptyPage {}
 
-describe('LanguageSwitcher', () => {
+describe('SiteHeader', () => {
   async function render(locale: string, url: string): Promise<HTMLAnchorElement[]> {
     TestBed.configureTestingModule({
       providers: [
@@ -14,10 +14,10 @@ describe('LanguageSwitcher', () => {
         { provide: LOCALE_ID, useValue: locale },
       ],
     });
-    const fixture = TestBed.createComponent(LanguageSwitcher);
+    const fixture = TestBed.createComponent(SiteHeader);
     await TestBed.inject(Router).navigateByUrl(url);
     await fixture.whenStable();
-    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a'));
   }
 
   it('links to the current page in every language', async () => {
