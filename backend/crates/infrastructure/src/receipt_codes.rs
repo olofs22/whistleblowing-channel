@@ -1,4 +1,4 @@
-use application::submit_report::{PortError, ReceiptCodeHash, ReceiptCodes};
+use application::ports::{PortError, ReceiptCodeHash, ReceiptCodes};
 use domain::receipt_code::{LENGTH, ReceiptCode};
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
@@ -7,6 +7,7 @@ use zeroize::Zeroizing;
 use crate::secret_key::SecretKey;
 
 /// Stores codes as HMAC-SHA-256. The codes are random enough that no slow hash is needed (ADR 0005).
+#[derive(Clone)]
 pub struct HmacReceiptCodes {
     key: SecretKey,
 }

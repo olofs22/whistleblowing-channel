@@ -4,9 +4,11 @@ import { expect, test } from '@playwright/test';
 const pages = [
   { locale: 'en', path: '/', title: /^Start – Whistleblowing channel$/ },
   { locale: 'en', path: '/report', title: /^Submit a report/ },
+  { locale: 'en', path: '/follow-up', title: /^Follow your case/ },
   { locale: 'en', path: '/unknown/page', title: /^Page not found/ },
   { locale: 'sv', path: '/', title: /^Start – Visselblåsarkanal$/ },
   { locale: 'sv', path: '/report', title: /^Lämna en rapport/ },
+  { locale: 'sv', path: '/follow-up', title: /^Följ ditt ärende/ },
   { locale: 'sv', path: '/unknown/page', title: /^Sidan hittades inte/ },
 ];
 

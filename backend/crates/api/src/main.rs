@@ -5,7 +5,7 @@ use api::{
     config::{Config, database_url},
     router,
 };
-use application::submit_report::SubmitReport;
+use application::{follow_up::FollowUp, submit_report::SubmitReport};
 use infrastructure::{
     case_store::EncryptedCaseStore, clock::SystemClock, database::Database, encryption::MasterKey,
     receipt_codes::HmacReceiptCodes,
@@ -42,12 +42,15 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
     let config = Config::from_env()?;
     let database = Database::connect_lazy(&config.database_url)?;
-    let submit_report = SubmitReport::new(
-        EncryptedCaseStore::new(database.clone(), MasterKey::new(config.master_key)),
-        HmacReceiptCodes::new(config.receipt_code_key),
-        SystemClock,
+    let cases = EncryptedCaseStore::new(database.clone(), MasterKey::new(config.master_key));
+    let codes = HmacReceiptCodes::new(config.receipt_code_key);
+    let submit_report = SubmitReport::new(cases.clone(), codes.clone(), SystemClock);
+    let follow_up = FollowUp::new(cases, codes, SystemClock);
+    let app = router(
+        Arc::new(database),
+        Arc::new(submit_report),
+        Arc::new(follow_up),
     );
-    let app = router(Arc::new(database), Arc::new(submit_report));
     let listener = TcpListener::bind(config.bind_address).await?;
     tracing::info!(address = %listener.local_addr()?, "listening");
 

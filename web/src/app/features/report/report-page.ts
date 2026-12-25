@@ -11,10 +11,12 @@ import {
 } from '@angular/core';
 import { Api } from '../../api/api';
 import { submitReport } from '../../api/functions';
+import { UnsavedWork } from '../../core/unsaved-work.guard';
+import { lengthError } from '../../shared/length-error';
 import { Button } from '../../shared/ui/button';
 import { TextField } from '../../shared/ui/text-field';
 import { Receipt } from './receipt';
-import { emptyError, lengthError, submitErrorMessage } from './report-errors';
+import { emptyError, submitErrorMessage } from './report-errors';
 
 const STEPS = ['what', 'where', 'name', 'review'] as const;
 type Step = (typeof STEPS)[number];
@@ -135,7 +137,7 @@ type Step = (typeof STEPS)[number];
     }
   `,
 })
-export class ReportPage {
+export class ReportPage implements UnsavedWork {
   private readonly api = inject(Api);
   private readonly injector = inject(Injector);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');

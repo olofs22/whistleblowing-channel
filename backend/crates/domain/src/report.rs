@@ -4,7 +4,8 @@ use std::fmt;
 
 use thiserror::Error;
 
-/// Counted in characters, not bytes, so that the limit is the same in every language.
+use crate::text::{TooLong, normalize};
+
 pub const MAX_WHAT_HAPPENED: usize = 20_000;
 pub const MAX_WHERE_AND_WHEN: usize = 2_000;
 pub const MAX_REPORTER_IDENTITY: usize = 500;
@@ -61,11 +62,7 @@ impl fmt::Debug for Report {
 }
 
 fn text(value: &str, max: usize) -> Result<Option<String>, InvalidReport> {
-    let value = value.trim();
-    if value.chars().count() > max {
-        return Err(InvalidReport::TooLong);
-    }
-    Ok((!value.is_empty()).then(|| value.to_owned()))
+    normalize(value, max).map_err(|TooLong| InvalidReport::TooLong)
 }
 
 #[cfg(test)]

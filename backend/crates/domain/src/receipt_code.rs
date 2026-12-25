@@ -18,6 +18,23 @@ impl ReceiptCode {
         Self(characters.iter().collect())
     }
 
+    /// Reads a code that a person typed. Ignores case, spaces and hyphens, and accepts the letters that Crockford
+    /// Base32 leaves out because they are mistaken for digits.
+    pub fn parse(text: &str) -> Option<Self> {
+        let code = text
+            .chars()
+            .filter(|c| !c.is_whitespace() && *c != '-')
+            .map(|c| match c.to_ascii_uppercase() {
+                'O' => Some('0'),
+                'I' | 'L' => Some('1'),
+                c if c.is_ascii() && ALPHABET.contains(&(c as u8)) => Some(c),
+                _ => None,
+            })
+            .take(LENGTH + 1)
+            .collect::<Option<String>>()?;
+        (code.len() == LENGTH).then_some(Self(code))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -48,6 +65,33 @@ mod tests {
     fn bytes_outside_the_alphabet_wrap_around() {
         let code = ReceiptCode::from_random([255; LENGTH]);
         assert_eq!(code.as_str(), "Z".repeat(LENGTH));
+    }
+
+    #[test]
+    fn reads_a_code_the_way_people_write_it() {
+        let code = ReceiptCode::parse("CDEFGHJKMNPQRSTVWX01").unwrap();
+        for typed in [
+            "CDEF-GHJK-MNPQ-RSTV-WX01",
+            " cdef ghjk mnpq rstv wx01 ",
+            "CDEFGHJKMNPQRSTVWXOI",
+            "cdefghjkmnpqrstvwxol",
+        ] {
+            assert_eq!(ReceiptCode::parse(typed), Some(code.clone()));
+        }
+    }
+
+    #[test]
+    fn rejects_texts_that_cannot_be_codes() {
+        let too_long = "0".repeat(LENGTH + 1);
+        for text in [
+            "",
+            "CDEF",
+            too_long.as_str(),
+            "UDEFGHJKMNPQRSTVWX01",
+            "åDEFGHJKMNPQRSTVWX01",
+        ] {
+            assert_eq!(ReceiptCode::parse(text), None);
+        }
     }
 
     #[test]

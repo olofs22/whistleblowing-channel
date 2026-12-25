@@ -10,6 +10,10 @@
         <source>Submit a report – Whistleblowing channel</source>
         <target>Lämna en rapport – Visselblåsarkanal</target>
       </trans-unit>
+      <trans-unit id="followUp.pageTitle" datatype="html">
+        <source>Follow your case – Whistleblowing channel</source>
+        <target>Följ ditt ärende – Visselblåsarkanal</target>
+      </trans-unit>
       <trans-unit id="notFound.pageTitle" datatype="html">
         <source>Page not found – Whistleblowing channel</source>
         <target>Sidan hittades inte – Visselblåsarkanal</target>
@@ -31,6 +35,108 @@
         <target>Visselblåsarkanal</target>
         <note priority="1" from="meaning">Site name, links to the start page</note>
       </trans-unit>
+      <trans-unit id="unsavedWork.leave" datatype="html">
+        <source>If you leave this page, you lose what is on it. Do you want to leave?</source>
+        <target>Om du lämnar sidan försvinner det som står på den. Vill du lämna sidan?</target>
+      </trans-unit>
+      <trans-unit id="case.received" datatype="html">
+        <source>We received your report</source>
+        <target>Vi tog emot din rapport</target>
+      </trans-unit>
+      <trans-unit id="case.acknowledgementDue" datatype="html">
+        <source>Last day for us to confirm that we have received it</source>
+        <target>Sista dag för oss att bekräfta att vi har tagit emot den</target>
+      </trans-unit>
+      <trans-unit id="case.feedbackDue" datatype="html">
+        <source>Last day for us to tell you what we have done</source>
+        <target>Sista dag för oss att berätta vad vi har gjort</target>
+      </trans-unit>
+      <trans-unit id="case.messages" datatype="html">
+        <source>Messages</source>
+        <target>Meddelanden</target>
+      </trans-unit>
+      <trans-unit id="case.fromYou" datatype="html">
+        <source>You</source>
+        <target>Du</target>
+        <note priority="1" from="meaning">Sender of a message</note>
+      </trans-unit>
+      <trans-unit id="case.fromCaseHandler" datatype="html">
+        <source>Case handler</source>
+        <target>Handläggare</target>
+        <note priority="1" from="meaning">Sender of a message</note>
+      </trans-unit>
+      <trans-unit id="case.noMessages" datatype="html">
+        <source>There are no messages yet.</source>
+        <target>Det finns inga meddelanden än.</target>
+      </trans-unit>
+      <trans-unit id="followUp.error.notFound" datatype="html">
+        <source>We cannot find a case with that code.</source>
+        <target>Vi hittar inget ärende med den koden.</target>
+      </trans-unit>
+      <trans-unit id="followUp.error.tooMany" datatype="html">
+        <source>Many requests have been made from your network. Wait a few minutes and try again.</source>
+        <target>Många försök har gjorts från ditt nätverk. Vänta några minuter och försök igen.</target>
+      </trans-unit>
+      <trans-unit id="followUp.error.caseFull" datatype="html">
+        <source>This case cannot take more messages from you. You can still read it here. Send a new report if you need to tell us more.</source>
+        <target>Ärendet kan inte ta emot fler meddelanden från dig. Du kan fortfarande läsa det här. Skicka en ny rapport om du behöver berätta mer.</target>
+      </trans-unit>
+      <trans-unit id="followUp.error.unavailable" datatype="html">
+        <source>The service did not answer as it should. Try again in a moment.</source>
+        <target>Tjänsten svarade inte som den skulle. Försök igen om en stund.</target>
+      </trans-unit>
+      <trans-unit id="followUp.case.title" datatype="html">
+        <source>Your case</source>
+        <target>Ditt ärende</target>
+      </trans-unit>
+      <trans-unit id="followUp.message.label" datatype="html">
+        <source>Write a message to the case handler</source>
+        <target>Skriv ett meddelande till handläggaren</target>
+      </trans-unit>
+      <trans-unit id="followUp.message.hint" datatype="html">
+        <source>The message can reveal who you are. You cannot change it after you send it.</source>
+        <target>Meddelandet kan avslöja vem du är. Du kan inte ändra det när du har skickat det.</target>
+      </trans-unit>
+      <trans-unit id="followUp.message.send" datatype="html">
+        <source>Send the message</source>
+        <target>Skicka meddelandet</target>
+      </trans-unit>
+      <trans-unit id="followUp.close" datatype="html">
+        <source>Close the case</source>
+        <target>Stäng ärendet</target>
+      </trans-unit>
+      <trans-unit id="followUp.title" datatype="html">
+        <source>Follow your case</source>
+        <target>Följ ditt ärende</target>
+      </trans-unit>
+      <trans-unit id="followUp.code.label" datatype="html">
+        <source>Receipt code</source>
+        <target>Kvittokod</target>
+      </trans-unit>
+      <trans-unit id="followUp.code.hint" datatype="html">
+        <source>The code of 20 characters that you got when you sent the report.</source>
+        <target>Koden med 20 tecken som du fick när du skickade rapporten.</target>
+      </trans-unit>
+      <trans-unit id="followUp.open" datatype="html">
+        <source>Open the case</source>
+        <target>Öppna ärendet</target>
+      </trans-unit>
+      <trans-unit id="followUp.error.noCode" datatype="html">
+        <source>Enter your receipt code.</source>
+        <target>Skriv din kvittokod.</target>
+      </trans-unit>
+      <trans-unit id="followUp.error.noMessage" datatype="html">
+        <source>Write a message first.</source>
+        <target>Skriv ett meddelande först.</target>
+      </trans-unit>
+      <trans-unit id="followUp.message.sent" datatype="html">
+        <source>Your message has been sent.</source>
+        <target>Ditt meddelande är skickat.</target>
+      </trans-unit>
+      <trans-unit id="followUp.closeUnsent" datatype="html">
+        <source>You have not sent your message. Do you want to close the case anyway?</source>
+        <target>Du har inte skickat ditt meddelande. Vill du stänga ärendet ändå?</target>
+      </trans-unit>
       <trans-unit id="home.title" datatype="html">
         <source>Report misconduct at work</source>
         <target>Rapportera missförhållanden på jobbet</target>
@@ -40,8 +146,8 @@
         <target>Det här är en demonstration</target>
       </trans-unit>
       <trans-unit id="home.demoDescription" datatype="html">
-        <source>Do not enter real information. The service has had no legal or security review and must not be used for real cases.</source>
-        <target>Skriv inte in verkliga uppgifter. Tjänsten har inte granskats juridiskt eller säkerhetsmässigt och får inte användas för verkliga ärenden.</target>
+        <source>Do not enter real information. No one reads or answers the reports. The service has had no legal or security review and must not be used for real cases.</source>
+        <target>Skriv inte in verkliga uppgifter. Ingen läser eller besvarar rapporterna. Tjänsten har inte granskats juridiskt eller säkerhetsmässigt och får inte användas för verkliga ärenden.</target>
       </trans-unit>
       <trans-unit id="home.intro" datatype="html">
         <source>Tell us what happened, step by step. You do not have to give your name. When you have sent the report, you get a receipt code for your case.</source>
@@ -62,6 +168,10 @@
       <trans-unit id="home.start" datatype="html">
         <source>Start a report</source>
         <target>Börja rapportera</target>
+      </trans-unit>
+      <trans-unit id="home.followUp" datatype="html">
+        <source>Follow your case</source>
+        <target>Följ ditt ärende</target>
       </trans-unit>
       <trans-unit id="serviceStatus.ok" datatype="html">
         <source>The service is working.</source>
@@ -84,8 +194,8 @@
         <target>Spara koden nu. Den visas bara en gång och kan inte återskapas.</target>
       </trans-unit>
       <trans-unit id="receipt.usage" datatype="html">
-        <source>The code is the only way back to your case. Anyone who has it can read the case, so keep it private. In this demonstration you cannot follow the case yet.</source>
-        <target>Koden är enda vägen tillbaka till ditt ärende. Alla som har den kan läsa ärendet, så håll den för dig själv. I den här demonstrationen går det inte att följa ärendet än.</target>
+        <source>The code is the only way back to your case. Anyone who has it can read the messages in the case, so keep it private.</source>
+        <target>Koden är enda vägen tillbaka till ditt ärende. Alla som har den kan läsa meddelandena i ärendet, så håll den för dig själv.</target>
       </trans-unit>
       <trans-unit id="receipt.saved" datatype="html">
         <source>I have saved the code</source>
@@ -110,10 +220,6 @@
       <trans-unit id="report.error.tooLongOnServer" datatype="html">
         <source>A text is too long. Go back and shorten it.</source>
         <target>En text är för lång. Gå tillbaka och korta ner den.</target>
-      </trans-unit>
-      <trans-unit id="report.error.tooLong" datatype="html">
-        <source>The text is too long. Characters to remove: <x id="excess" equiv-text="excess"/>.</source>
-        <target>Texten är för lång. Antal tecken att ta bort: <x id="excess" equiv-text="excess"/>.</target>
       </trans-unit>
       <trans-unit id="receipt.title" datatype="html">
         <source>Save your receipt code</source>
@@ -200,9 +306,9 @@
         <source>Not given</source>
         <target>Inte angivet</target>
       </trans-unit>
-      <trans-unit id="report.leave" datatype="html">
-        <source>If you leave this page, your text or receipt code will be lost. Do you want to leave?</source>
-        <target>Om du lämnar sidan försvinner din text eller kvittokod. Vill du lämna sidan?</target>
+      <trans-unit id="textField.tooLong" datatype="html">
+        <source>The text is too long. Characters to remove: <x id="excess" equiv-text="excess"/>.</source>
+        <target>Texten är för lång. Antal tecken att ta bort: <x id="excess" equiv-text="excess"/>.</target>
       </trans-unit>
       <trans-unit id="languageSwitcher.label" datatype="html">
         <source>Language</source>
