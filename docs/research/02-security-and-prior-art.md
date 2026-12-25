@@ -1,0 +1,61 @@
+# Security and prior art
+
+Read 2026-12-25.
+
+## GlobaLeaks
+Sources: [threat model](https://docs.globaleaks.org/en/stable/technical/security/threat-model.html),
+[encryption protocol](https://docs.globaleaks.org/en/stable/technical/security/encryption-protocol.html).
+
+- A key pair per user and per report, with a symmetric content key (AES-256-GCM).
+- Anonymous reporters get a 16-digit receipt code.
+- File metadata is not removed automatically, because it may be evidence.
+- Default retention is 90 days.
+- Stated limits: no protection against malware on a user's device, or against reports whose content identifies the reporter.
+- The docs do not say explicitly whether encryption runs in the browser. They do say that the backend generates user and file keys.
+
+## SecureDrop
+Built for journalism and strong adversaries. A [protocol for end-to-end encryption](https://dl.acm.org/doi/10.1145/3830454.3832616)
+has been published. We have only seen a summary of it.
+
+## Browser encryption has a limit
+The server that stores the ciphertext also delivers the code that encrypts it. A compromised server can send modified
+code to selected users ([Mozilla on the problem](https://hacks.mozilla.org/2026/05/trustworthy-javascript-for-the-open-web/)).
+See [ADR 0004](../adr/0004-encryption.md).
+
+## Threat model
+
+| Threat | Mitigation | Residual risk |
+|--------|------------|---------------|
+| Stolen database dump | Encrypted content, master key outside the database | Metadata: timestamps, status, sizes |
+| Guessed receipt code | 100 bits of randomness, rate limiting | Stolen code |
+| The accused person is an administrator | Per-case access, conflicts of interest block access | Anyone with operational access |
+| Tracing through logs | No IP address or user agent logged for reporters | Network, proxy, employer firewall |
+| File metadata reveals the reporter | Warning and optional removal before upload | The content of the file |
+| Later tampering | Hash-chained audit log | Anyone able to rewrite the whole chain |
+| Compromised server | Hardening, minimal attack surface | Plaintext can be read. Stated limitation |
+
+## Versions (crates.io, releases.rs, angular.dev, tailwindcss.com)
+Rust 1.101.0 · axum 0.8.9 · sqlx 0.9.1 · utoipa 6.0.0 · argon2 0.6.0 · chacha20poly1305 0.11.0 ·
+webauthn-rs 0.6.3 · Angular 22.3.4 · Tailwind 4.3
+
+Compatibility between the crates has not been tested. Pin versions once the project builds.
+
+## Feature examples
+
+**Version 1**
+- As a reporter, I can submit a report without giving my name and receive a receipt code.
+- As a reporter, I can use the code to see the status, answer follow-up questions and add attachments.
+- As a reporter, I can request a physical meeting.
+- As a reporter, I can use the site in English or Swedish.
+- As a case handler, I see cases sorted by nearest deadline.
+- As a case handler, I can acknowledge receipt using a template.
+- As a case handler, I can close a case, and the deletion date is set automatically.
+
+**Later**
+- Conflict of interest: a case handler named in a report cannot see the case.
+- Oral report records that the reporter can check and sign.
+- Two-person approval before an identity is revealed.
+- Statistics without personal data.
+- More languages and multiple organizations.
+
+**Not planned:** Tor, end-to-end encryption in the browser, AI classification, mobile app.
