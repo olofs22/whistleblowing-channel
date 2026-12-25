@@ -45,3 +45,7 @@ Thumbs.db
 
 # Extracted source messages, only used to update the translations
 /src/locale/messages.xlf
+
+# Playwright
+/playwright-report/
+/test-results/

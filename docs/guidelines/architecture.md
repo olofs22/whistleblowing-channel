@@ -61,4 +61,6 @@ impl<R: CaseRepository, C: Clock> AcknowledgeCase<R, C> {
 - `domain`: unit tests, including month ends and leap years.
 - `application`: fake ports.
 - `infrastructure` and `api`: integration tests against a real PostgreSQL.
-- Frontend: component tests, plus a few end-to-end flows with accessibility checks in both languages.
+- Frontend: component tests, plus a few end-to-end flows in Playwright with axe accessibility checks in both languages.
+- Whole environment: `scripts/smoke.sh` checks Docker Compose when the database or the API is down, and that logs do not
+  identify visitors.
