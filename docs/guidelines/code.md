@@ -51,6 +51,7 @@ A closed case always has a closing date, so the deletion date can always be calc
 - Standalone components, `ChangeDetectionStrategy.OnPush`, signals for local state.
 - Container components fetch data. Presentational components take `input()` and emit `output()`.
 - TypeScript `strict`, no `any`.
+- `npm run lint` in CI. It rejects text without a translation ID, inaccessible templates and `console.log`.
 - No hard-coded user-facing text. See the [translation guidelines](translation.md).
 - No report text or receipt code in `localStorage`, URLs or the console.
 

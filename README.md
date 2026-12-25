@@ -26,6 +26,21 @@ reach the database.
 Stop with `docker compose down`. The database keeps the password it was first started with. To change it, run
 `docker compose down --volumes`, which also deletes all data, and start again.
 
+## Checks
+Every pull request runs these checks in GitHub Actions ([ci.yml](.github/workflows/ci.yml)):
+
+| Job | Checks | Run it locally |
+|-----|--------|----------------|
+| Backend | Formatting, Clippy, tests | In `backend/`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` |
+| Web | Formatting, lint, types, unit tests, build of every language | In `web/`: `npm run format:check`, `npm run lint`, `npx tsc -p e2e`, `npm test -- --watch=false`, `npm run build` |
+| End-to-end and smoke | Browser tests with accessibility checks, behaviour when the database or API is down, no visitor data in logs | Start Docker Compose, then `npm run e2e` in `web/` and `bash scripts/smoke.sh` in the root |
+
+Before the first browser test, run `npx playwright install --only-shell chromium` in `web/`.
+The smoke test stops the database and the API. Run `docker compose up -d` afterwards to start them again.
+
+Known vulnerabilities in dependencies are checked every Monday and when a lock file changes
+([audit.yml](.github/workflows/audit.yml)).
+
 ## Milestones
 1. Foundation: workspace, Angular with English and Swedish builds, Docker Compose, CI.
 2. Submit a report and receive a receipt code, with encryption.

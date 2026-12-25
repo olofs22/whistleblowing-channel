@@ -8,6 +8,8 @@ Angular application with one build per language ([ADR 0010](../docs/adr/0010-int
 | `npm run start:sv`     | Development server in Swedish, at `http://localhost:4200/sv/`           |
 | `npm run build`        | Production build of every language, in `dist/web/browser/`              |
 | `npm test`             | Unit tests                                                              |
+| `npm run lint`         | ESLint, including accessibility and missing translation IDs             |
+| `npm run e2e`          | Browser tests against the running Docker Compose environment            |
 | `npm run extract-i18n` | Writes the source messages to `src/locale/messages.xlf` (not committed) |
 | `npm run format`       | Formats the code                                                        |
 
