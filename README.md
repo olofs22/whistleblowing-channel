@@ -38,6 +38,10 @@ Every pull request runs these checks in GitHub Actions ([ci.yml](.github/workflo
 Before the first browser test, run `npx playwright install --only-shell chromium` in `web/`.
 The smoke test stops the database and the API. Run `docker compose up -d` afterwards to start them again.
 
+[security.yml](.github/workflows/security.yml) searches the whole history for committed secrets, scans the code with
+CodeQL and rejects new dependencies with serious known vulnerabilities. GitHub also blocks pushes with recognized secrets.
+If a secret is ever committed, revoke it. Removing it from the code is not enough.
+
 Known vulnerabilities in dependencies are checked every Monday and when a lock file changes
 ([audit.yml](.github/workflows/audit.yml)).
 
