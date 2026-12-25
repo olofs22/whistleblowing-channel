@@ -44,7 +44,8 @@ See [ADR 0004](../adr/0004-encryption.md).
 Rust 1.101.0 · axum 0.8.9 · sqlx 0.9.1 · utoipa 6.0.0 · argon2 0.6.0 · chacha20poly1305 0.11.0 ·
 webauthn-rs 0.6.3 · Angular 22.3.4 · Tailwind 4.3
 
-Compatibility between the crates has not been tested. Pin versions once the project builds.
+The project builds with these versions, except argon2 and webauthn-rs, which are not used yet. `Cargo.lock` and
+`package-lock.json` hold the exact versions in use.
 
 ## Feature examples
 

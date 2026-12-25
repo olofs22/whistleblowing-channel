@@ -5,18 +5,19 @@
     backend/crates/
       domain/          entities, state machine, deadlines
       application/     use cases and ports (traits)
-      infrastructure/  SQLx, encryption, clock, file storage
-      api/             Axum routes, DTOs, auth, problem+json
+      infrastructure/  SQLx, encryption, clock (planned: file storage)
+      api/             Axum routes, DTOs, problem+json (planned: auth)
     web/src/
       locale/          translations (XLIFF)
       app/
         api/           generated client (never edited)
-        core/          auth, interceptors, error handling
+        core/          site header, not found page, guards (planned: auth, interceptors)
         shared/ui/     presentational components with no domain knowledge
         features/
+          home/        public: start page
           report/      public: submit a report
           follow-up/   public: follow up with a receipt code
-          cases/       case handlers
+          cases/       case handlers (planned)
 
 ## Rules
 1. `domain` does not depend on axum, sqlx or tokio.
