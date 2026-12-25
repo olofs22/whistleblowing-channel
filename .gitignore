@@ -12,3 +12,6 @@ dist/
 # IDE
 .vs/
 *.user
+
+# Worktrees of parallel Claude Code sessions
+.claude/worktrees/
