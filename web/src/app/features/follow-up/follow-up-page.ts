@@ -86,6 +86,8 @@ export class FollowUpPage implements UnsavedWork {
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   protected readonly code = signal('');
+  /** The code that opened the case. The field can change while the case is loading. */
+  private caseCode = '';
   protected readonly codeError = signal<string | undefined>(undefined);
   protected readonly openCase = signal<ReporterCase | undefined>(undefined);
   protected readonly message = signal('');
@@ -110,7 +112,9 @@ export class FollowUpPage implements UnsavedWork {
     this.codeError.set(undefined);
     this.busy.set(true);
     try {
-      this.openCase.set(await this.load());
+      const code = this.code();
+      this.openCase.set(await this.load(code));
+      this.caseCode = code;
       this.focusHeading();
     } catch (error) {
       this.codeError.set(followUpErrorMessage(error));
@@ -132,12 +136,12 @@ export class FollowUpPage implements UnsavedWork {
     this.busy.set(true);
     try {
       await this.api.invoke(sendMessage, {
-        body: { receiptCode: this.code(), text: this.message() },
+        body: { receiptCode: this.caseCode, text: this.message() },
       });
       this.message.set('');
       this.sentNotice.set($localize`:@@followUp.message.sent:Your message has been sent.`);
       // The message is sent even if the case cannot be refreshed, so this must not look like a failure.
-      this.openCase.set(await this.load().catch(() => this.openCase()));
+      this.openCase.set(await this.load(this.caseCode).catch(() => this.openCase()));
     } catch (error) {
       this.messageError.set(followUpErrorMessage(error));
     } finally {
@@ -156,6 +160,7 @@ export class FollowUpPage implements UnsavedWork {
       return;
     }
     this.openCase.set(undefined);
+    this.caseCode = '';
     this.code.set('');
     this.message.set('');
     this.messageError.set(undefined);
@@ -163,8 +168,8 @@ export class FollowUpPage implements UnsavedWork {
     this.focusHeading();
   }
 
-  private load(): Promise<ReporterCase> {
-    return this.api.invoke(viewCase, { body: { receiptCode: this.code() } });
+  private load(receiptCode: string): Promise<ReporterCase> {
+    return this.api.invoke(viewCase, { body: { receiptCode } });
   }
 
   /** Tells screen reader users that the content has changed. */
