@@ -26,13 +26,19 @@ See [ADR 0004](../adr/0004-encryption.md).
 
 | Threat | Mitigation | Residual risk |
 |--------|------------|---------------|
-| Stolen database dump | Encrypted content, master key outside the database | Metadata: timestamps, status, sizes |
-| Guessed receipt code | 100 bits of randomness, rate limiting | Stolen code |
+| Stolen database dump | Encrypted content, master key outside the database | Metadata: dates, status, the length of each text, and the order of reports within a day |
+| Guessed receipt code | 100 bits of randomness, rate limiting | A stolen code shows the dates and messages of the case, but not the report |
 | The accused person is an administrator | Per-case access, conflicts of interest block access | Anyone with operational access |
 | Tracing through logs | No IP address or user agent logged for reporters | Network, proxy, employer firewall |
 | File metadata reveals the reporter | Warning and optional removal before upload | The content of the file |
 | Later tampering | Hash-chained audit log | Anyone able to rewrite the whole chain |
 | Compromised server | Hardening, minimal attack surface | Plaintext can be read. Stated limitation |
+
+### Notes
+- Encryption does not hide length: the length of a ciphertext reveals the length of the text.
+- Only dates are stored, but the way the database stores rows can still reveal the order of reports within a day.
+- **Before public hosting:** behind an HTTPS proxy, every visitor seems to have the proxy's address and shares one rate
+  limit. nginx must then read the real address with `real_ip`, trust only that proxy, and still never log addresses.
 
 ## Versions (crates.io, releases.rs, angular.dev, tailwindcss.com)
 Rust 1.101.0 · axum 0.8.9 · sqlx 0.9.1 · utoipa 6.0.0 · argon2 0.6.0 · chacha20poly1305 0.11.0 ·

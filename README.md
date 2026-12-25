@@ -6,9 +6,9 @@ Rust (Axum, SQLx, PostgreSQL) and Angular with Tailwind. The interface is in Eng
 > Reports are encrypted on the server, so anyone who takes over the running server can read them.
 
 ## Status
-A reporter can submit a report and get a receipt code. Still missing:
-- Following a case with the receipt code (milestone 3).
-- Any way for a case handler to read reports (milestone 4).
+A reporter can submit a report, open the case with the receipt code, see the deadlines and send messages.
+Nobody can read or answer them yet. Still missing:
+- Any way for a case handler to read reports and answer messages (milestone 4).
 - Attachments.
 
 ## Documentation
