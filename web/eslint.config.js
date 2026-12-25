@@ -44,7 +44,7 @@ module.exports = defineConfig([
           checkId: true,
           checkText: true,
           checkAttributes: true,
-          ignoreAttributes: ['aria-labelledby', 'aria-describedby'],
+          ignoreAttributes: ['aria-labelledby', 'aria-describedby', 'd'],
         },
       ],
     },

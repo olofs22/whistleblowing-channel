@@ -47,6 +47,18 @@
         <source>Language</source>
         <target>Språk</target>
       </trans-unit>
+      <trans-unit id="serviceStatus.ok" datatype="html">
+        <source>The service is working.</source>
+        <target>Tjänsten fungerar.</target>
+      </trans-unit>
+      <trans-unit id="serviceStatus.unavailable" datatype="html">
+        <source>The service is not available right now. Try again later.</source>
+        <target>Tjänsten är inte tillgänglig just nu. Försök igen senare.</target>
+      </trans-unit>
+      <trans-unit id="serviceStatus.checking" datatype="html">
+        <source>Checking the service…</source>
+        <target>Kontrollerar tjänsten …</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
