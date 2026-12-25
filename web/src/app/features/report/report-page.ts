@@ -14,7 +14,10 @@ import { submitReport } from '../../api/functions';
 import { UnsavedWork } from '../../core/unsaved-work.guard';
 import { lengthError } from '../../shared/length-error';
 import { Button } from '../../shared/ui/button';
+import { Page } from '../../shared/ui/page';
+import { Progress } from '../../shared/ui/progress';
 import { TextField } from '../../shared/ui/text-field';
+import { Title } from '../../shared/ui/title';
 import { Receipt } from './receipt';
 import { emptyError, submitErrorMessage } from './report-errors';
 
@@ -24,116 +27,130 @@ type Step = (typeof STEPS)[number];
 /** The report exists only in this component's memory, never in the URL or browser storage. */
 @Component({
   selector: 'app-report-page',
-  imports: [Button, Receipt, TextField],
+  imports: [Button, Page, Progress, Receipt, TextField, Title],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
   template: `
     @if (receiptCode(); as code) {
-      <h1 #heading tabindex="-1" class="text-3xl font-semibold" i18n="@@receipt.title">
-        Save your receipt code
-      </h1>
-      <app-receipt [code]="code" (codeSaved)="codeSaved.set($event)" />
+      <ui-page>
+        <h1 #heading uiTitle i18n="@@receipt.title">Save your receipt code</h1>
+        <app-receipt [code]="code" (codeSaved)="codeSaved.set($event)" />
+      </ui-page>
     } @else {
-      <p i18n="Progress in the report form|@@report.progress">
-        Step {{ stepNumber() }} of {{ stepCount }}
-      </p>
-      <form novalidate (submit)="$event.preventDefault(); next()">
-        @switch (step()) {
-          @case ('what') {
-            <h1 #heading tabindex="-1" class="text-3xl font-semibold" i18n="@@report.what.title">
-              What happened?
-            </h1>
-            <ui-text-field
-              class="mt-6 block"
-              fieldId="what-happened"
-              label="Describe what happened"
-              i18n-label="@@report.what.label"
-              hint="Write in your own words. Leave out personal details that do not matter."
-              i18n-hint="@@report.what.hint"
-              [rows]="10"
-              [error]="whatError()"
-              [(value)]="whatHappened"
-            />
+      <ui-progress [value]="stepNumber()" [max]="stepCount" />
+      <ui-page>
+        <p
+          class="mb-2 text-base text-ink-soft"
+          i18n="Progress in the report form|@@report.progress"
+        >
+          Step {{ stepNumber() }} of {{ stepCount }}
+        </p>
+        <form
+          novalidate
+          [style.--step-from]="stepFrom()"
+          (submit)="$event.preventDefault(); next()"
+        >
+          @switch (step()) {
+            @case ('what') {
+              <div class="animate-step">
+                <h1 #heading uiTitle i18n="@@report.what.title">What happened?</h1>
+                <ui-text-field
+                  class="mt-8 block"
+                  fieldId="what-happened"
+                  label="Describe what happened"
+                  i18n-label="@@report.what.label"
+                  hint="Write in your own words. Leave out personal details that do not matter."
+                  i18n-hint="@@report.what.hint"
+                  [rows]="10"
+                  [error]="whatError()"
+                  [(value)]="whatHappened"
+                />
+              </div>
+            }
+            @case ('where') {
+              <div class="animate-step">
+                <h1 #heading uiTitle i18n="@@report.where.title">Where and when did it happen?</h1>
+                <ui-text-field
+                  class="mt-8 block"
+                  fieldId="where-and-when"
+                  label="Place and time (optional)"
+                  i18n-label="@@report.where.label"
+                  hint="An approximate answer is fine."
+                  i18n-hint="@@report.where.hint"
+                  [error]="whereError()"
+                  [(value)]="whereAndWhen"
+                />
+              </div>
+            }
+            @case ('name') {
+              <div class="animate-step">
+                <h1 #heading uiTitle i18n="@@report.name.title">Do you want to give your name?</h1>
+                <ui-text-field
+                  class="mt-8 block"
+                  fieldId="reporter-identity"
+                  label="Name or contact details (optional)"
+                  i18n-label="@@report.name.label"
+                  hint="Leave this empty if you do not want to say who you are. The content of your report can still reveal it."
+                  i18n-hint="@@report.name.hint"
+                  [rows]="2"
+                  [error]="nameError()"
+                  [(value)]="reporterIdentity"
+                />
+              </div>
+            }
+            @case ('review') {
+              <div class="animate-step">
+                <h1 #heading uiTitle i18n="@@report.review.title">Check your report</h1>
+                <p class="mt-4" i18n="@@report.review.description">
+                  Nothing has been sent yet. You cannot change the report after you send it.
+                </p>
+                <dl class="mt-8">
+                  <dt class="font-bold" i18n="@@report.review.what">What happened</dt>
+                  <dd class="mt-1 mb-6 wrap-break-word">
+                    <span class="whitespace-pre-wrap">{{ whatHappened() }}</span>
+                  </dd>
+                  <dt class="font-bold" i18n="@@report.review.where">Where and when</dt>
+                  <dd class="mt-1 mb-6 wrap-break-word">
+                    <span class="whitespace-pre-wrap">{{ whereAndWhen().trim() || notGiven }}</span>
+                  </dd>
+                  <dt class="font-bold" i18n="@@report.review.name">Name or contact details</dt>
+                  <dd class="mt-1 mb-6 wrap-break-word">
+                    <span class="whitespace-pre-wrap">{{
+                      reporterIdentity().trim() || notGiven
+                    }}</span>
+                  </dd>
+                </dl>
+              </div>
+            }
           }
-          @case ('where') {
-            <h1 #heading tabindex="-1" class="text-3xl font-semibold" i18n="@@report.where.title">
-              Where and when did it happen?
-            </h1>
-            <ui-text-field
-              class="mt-6 block"
-              fieldId="where-and-when"
-              label="Place and time (optional)"
-              i18n-label="@@report.where.label"
-              hint="An approximate answer is fine."
-              i18n-hint="@@report.where.hint"
-              [error]="whereError()"
-              [(value)]="whereAndWhen"
-            />
-          }
-          @case ('name') {
-            <h1 #heading tabindex="-1" class="text-3xl font-semibold" i18n="@@report.name.title">
-              Do you want to give your name?
-            </h1>
-            <ui-text-field
-              class="mt-6 block"
-              fieldId="reporter-identity"
-              label="Name or contact details (optional)"
-              i18n-label="@@report.name.label"
-              hint="Leave this empty if you do not want to say who you are. The content of your report can still reveal it."
-              i18n-hint="@@report.name.hint"
-              [rows]="2"
-              [error]="nameError()"
-              [(value)]="reporterIdentity"
-            />
-          }
-          @case ('review') {
-            <h1 #heading tabindex="-1" class="text-3xl font-semibold" i18n="@@report.review.title">
-              Check your report
-            </h1>
-            <p class="mt-4" i18n="@@report.review.description">
-              Nothing has been sent yet. You cannot change the report after you send it.
+          @if (submitError(); as message) {
+            <p role="alert" class="mt-4 rounded-lg bg-danger-100 p-4 text-danger-800">
+              {{ message }}
             </p>
-            <dl class="mt-6">
-              <dt class="font-semibold" i18n="@@report.review.what">What happened</dt>
-              <dd class="mb-4 wrap-break-word whitespace-pre-wrap">{{ whatHappened() }}</dd>
-              <dt class="font-semibold" i18n="@@report.review.where">Where and when</dt>
-              <dd class="mb-4 wrap-break-word whitespace-pre-wrap">
-                {{ whereAndWhen().trim() || notGiven }}
-              </dd>
-              <dt class="font-semibold" i18n="@@report.review.name">Name or contact details</dt>
-              <dd class="mb-4 wrap-break-word whitespace-pre-wrap">
-                {{ reporterIdentity().trim() || notGiven }}
-              </dd>
-            </dl>
           }
-        }
-        @if (submitError(); as message) {
-          <p role="alert" class="mt-4 rounded-lg bg-danger-100 p-4 text-danger-800">
-            {{ message }}
-          </p>
-        }
-        <div class="mt-6 flex flex-wrap gap-4">
-          @if (step() !== 'what') {
-            <button
-              uiButton
-              variant="secondary"
-              type="button"
-              [disabled]="sending()"
-              (click)="back()"
-              i18n="@@report.back"
-            >
-              Back
-            </button>
-          }
-          @if (step() !== 'review') {
-            <button uiButton type="submit" i18n="@@report.next">Continue</button>
-          } @else if (sending()) {
-            <button uiButton type="submit" disabled i18n="@@report.sending">Sending…</button>
-          } @else {
-            <button uiButton type="submit" i18n="@@report.send">Send the report</button>
-          }
-        </div>
-      </form>
+          <div class="mt-8 flex flex-wrap gap-4">
+            @if (step() !== 'what') {
+              <button
+                uiButton
+                variant="secondary"
+                type="button"
+                [disabled]="sending()"
+                (click)="back()"
+                i18n="@@report.back"
+              >
+                Back
+              </button>
+            }
+            @if (step() !== 'review') {
+              <button uiButton type="submit" i18n="@@report.next">Continue</button>
+            } @else if (sending()) {
+              <button uiButton type="submit" disabled i18n="@@report.sending">Sending…</button>
+            } @else {
+              <button uiButton type="submit" i18n="@@report.send">Send the report</button>
+            }
+          </div>
+        </form>
+      </ui-page>
     }
   `,
 })
@@ -145,6 +162,9 @@ export class ReportPage implements UnsavedWork {
   protected readonly step = signal<Step>('what');
   protected readonly stepCount = STEPS.length;
   protected readonly stepNumber = computed(() => STEPS.indexOf(this.step()) + 1);
+
+  /** The side that the next step comes from. */
+  protected readonly stepFrom = signal('1rem');
 
   protected readonly notGiven = $localize`:@@report.review.notGiven:Not given`;
 
@@ -201,6 +221,7 @@ export class ReportPage implements UnsavedWork {
   private move(change: 1 | -1): void {
     this.attempted.set(false);
     this.submitError.set(undefined);
+    this.stepFrom.set(`${change}rem`);
     this.step.update((step) => STEPS[STEPS.indexOf(step) + change]);
     this.focusHeading();
   }

@@ -14,70 +14,70 @@ import { ReporterCase } from '../../api/models';
 import { UnsavedWork } from '../../core/unsaved-work.guard';
 import { lengthError } from '../../shared/length-error';
 import { Button } from '../../shared/ui/button';
+import { Page } from '../../shared/ui/page';
 import { TextField } from '../../shared/ui/text-field';
+import { Title } from '../../shared/ui/title';
 import { CaseView } from './case-view';
 import { followUpErrorMessage } from './follow-up-errors';
 
 /** The receipt code exists only in this component's memory, never in the URL or browser storage. */
 @Component({
   selector: 'app-follow-up-page',
-  imports: [Button, CaseView, TextField],
+  imports: [Button, CaseView, Page, TextField, Title],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
   template: `
-    @if (openCase(); as case) {
-      <h1 #heading tabindex="-1" class="text-3xl font-semibold" i18n="@@followUp.case.title">
-        Your case
-      </h1>
-      <app-case-view [case]="case" />
-      <form novalidate class="mt-6" (submit)="$event.preventDefault(); send()">
-        <ui-text-field
-          fieldId="message"
-          label="Write a message to the case handler"
-          i18n-label="@@followUp.message.label"
-          hint="The message can reveal who you are. You cannot change it after you send it."
-          i18n-hint="@@followUp.message.hint"
-          [error]="messageError()"
-          [(value)]="message"
-        />
-        <p role="status" class="mt-2">{{ sentNotice() }}</p>
-        <div class="mt-4 flex flex-wrap gap-4">
-          <button uiButton type="submit" [disabled]="busy()" i18n="@@followUp.message.send">
-            Send the message
+    <ui-page>
+      @if (openCase(); as case) {
+        <h1 #heading uiTitle i18n="@@followUp.case.title">Your case</h1>
+        <app-case-view [case]="case" />
+        <form novalidate class="mt-10" (submit)="$event.preventDefault(); send()">
+          <ui-text-field
+            fieldId="message"
+            label="Write a message to the case handler"
+            i18n-label="@@followUp.message.label"
+            hint="The message can reveal who you are. You cannot change it after you send it."
+            i18n-hint="@@followUp.message.hint"
+            [error]="messageError()"
+            [(value)]="message"
+          />
+          <p role="status" class="mt-2">{{ sentNotice() }}</p>
+          <div class="mt-4 flex flex-wrap gap-4">
+            <button uiButton type="submit" [disabled]="busy()" i18n="@@followUp.message.send">
+              Send the message
+            </button>
+            <button
+              uiButton
+              variant="secondary"
+              type="button"
+              [disabled]="busy()"
+              (click)="close()"
+              i18n="@@followUp.close"
+            >
+              Close the case
+            </button>
+          </div>
+        </form>
+      } @else {
+        <h1 #heading uiTitle i18n="@@followUp.title">Follow your case</h1>
+        <form novalidate (submit)="$event.preventDefault(); open()">
+          <ui-text-field
+            class="mt-8 block"
+            fieldId="receipt-code"
+            label="Receipt code"
+            i18n-label="@@followUp.code.label"
+            hint="The code of 20 characters that you got when you sent the report."
+            i18n-hint="@@followUp.code.hint"
+            [singleLine]="true"
+            [error]="codeError()"
+            [(value)]="code"
+          />
+          <button uiButton class="mt-8" type="submit" [disabled]="busy()" i18n="@@followUp.open">
+            Open the case
           </button>
-          <button
-            uiButton
-            variant="secondary"
-            type="button"
-            [disabled]="busy()"
-            (click)="close()"
-            i18n="@@followUp.close"
-          >
-            Close the case
-          </button>
-        </div>
-      </form>
-    } @else {
-      <h1 #heading tabindex="-1" class="text-3xl font-semibold" i18n="@@followUp.title">
-        Follow your case
-      </h1>
-      <form novalidate (submit)="$event.preventDefault(); open()">
-        <ui-text-field
-          class="mt-6 block"
-          fieldId="receipt-code"
-          label="Receipt code"
-          i18n-label="@@followUp.code.label"
-          hint="The code of 20 characters that you got when you sent the report."
-          i18n-hint="@@followUp.code.hint"
-          [singleLine]="true"
-          [error]="codeError()"
-          [(value)]="code"
-        />
-        <button uiButton class="mt-6" type="submit" [disabled]="busy()" i18n="@@followUp.open">
-          Open the case
-        </button>
-      </form>
-    }
+        </form>
+      }
+    </ui-page>
   `,
 })
 export class FollowUpPage implements UnsavedWork {

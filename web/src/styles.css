@@ -1,19 +1,123 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/atkinson-hyperlegible-mono';
 
 @theme {
-  --color-brand-600: oklch(0.45 0.12 255);
-  --color-brand-700: oklch(0.38 0.11 255);
-  --color-neutral-100: oklch(0.96 0.005 255);
-  --color-neutral-800: oklch(0.28 0.01 255);
+  /* The brand color is a surface. It is too light for text, lines or icons that carry meaning. */
+  --color-brand-400: #55ddff;
+  --color-brand-100: #e0f8ff;
+  /* Links on white or brand-100. */
+  --color-brand-700: #00617d;
+  /* Text and buttons, on every surface. */
+  --color-ink: #0b2a36;
+  /* Less important text, on white or brand-100. */
+  --color-ink-soft: #4a6572;
   --color-warning-100: oklch(0.95 0.06 85);
   --color-warning-800: oklch(0.42 0.09 70);
   --color-danger-100: oklch(0.94 0.04 25);
   --color-danger-800: oklch(0.42 0.15 27);
+
+  /* Drawn to keep similar characters apart, which matters when a receipt code is written down. */
+  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
+
+  /* Shadows have the tint of the brand color. Paper lies on a surface, lifted elements float above it. */
+  --shadow-paper: 0 0 2rem rgb(0 97 125 / 0.16);
+  --shadow-below: 0 1.5rem 1.5rem -1.5rem rgb(0 97 125 / 0.3);
+  --shadow-lifted: 0 1px 2px rgb(0 70 92 / 0.18), 0 1rem 2.5rem -0.75rem rgb(0 70 92 / 0.4);
+  --shadow-button: 0 0.25rem 0.75rem -0.25rem rgb(11 42 54 / 0.5);
+
+  /* Motion runs once, and only when something appears. */
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-ring: ring 1.4s var(--ease-settle) var(--delay, 0ms) backwards;
+  --animate-rise: rise 0.7s var(--ease-settle) var(--delay, 0ms) backwards;
+  --animate-step: step 0.4s var(--ease-settle) backwards;
+  --animate-arrive: arrive 0.5s var(--ease-settle) backwards;
+
+  @keyframes ring {
+    from {
+      opacity: 0;
+      transform: scale(0.3);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(1rem);
+    }
+  }
+  /* Comes from the side that the reporter is moving towards. */
+  @keyframes step {
+    from {
+      opacity: 0;
+      transform: translateX(var(--step-from, 1rem));
+    }
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
 }
 
 @layer base {
   :focus-visible {
-    outline: 3px solid var(--color-brand-600);
-    outline-offset: 2px;
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+
+  /* Headings only get focus from the script, to announce new content. */
+  h1:focus-visible {
+    outline-color: transparent;
+  }
+}
+
+/* Between pages, the blue surface of the start page rolls up into the site header, and back. */
+/* Both ends are needed: `none` cannot be animated. The extra 8rem holds the rings behind the site header. */
+@keyframes roll-up {
+  from {
+    clip-path: inset(-8rem 0 -2rem 0);
+  }
+  to {
+    clip-path: inset(-8rem 0 calc(100% + 8rem) 0);
+  }
+}
+@keyframes roll-down {
+  from {
+    clip-path: inset(-8rem 0 calc(100% + 8rem) 0);
+  }
+  to {
+    clip-path: inset(-8rem 0 -2rem 0);
+  }
+}
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--ease-settle);
+}
+::view-transition-old(hero):only-child,
+::view-transition-new(hero):only-child {
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+::view-transition-old(hero):only-child {
+  animation-name: roll-up;
+}
+::view-transition-new(hero):only-child {
+  animation-name: roll-down;
+}
+
+/* Everything still works, but nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
   }
 }
