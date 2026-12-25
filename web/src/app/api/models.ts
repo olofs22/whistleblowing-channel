@@ -4,3 +4,5 @@
 export type { HealthStatus } from './models/health-status';
 export type { Problem } from './models/problem';
 export type { ServiceState } from './models/service-state';
+export type { SubmitReportRequest } from './models/submit-report-request';
+export type { SubmittedReport } from './models/submitted-report';
