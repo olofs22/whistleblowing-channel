@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ServiceStatus } from './service-status';
 
 @Component({
   selector: 'app-home',
+  imports: [ServiceStatus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="text-3xl font-semibold" i18n="@@home.title">Report misconduct at work</h1>
@@ -19,6 +21,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         be used for real cases.
       </p>
     </section>
+    <app-service-status class="mt-6 block" />
   `,
 })
 export class Home {}

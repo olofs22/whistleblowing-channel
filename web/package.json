@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "generate-api": "ng-openapi-gen"
   },
   "private": true,
   "packageManager": "npm@11.21.3",
@@ -39,6 +40,7 @@
     "angular-eslint": "^22.9.0",
     "eslint": "^10.17.0",
     "jsdom": "^31.0.0",
+    "ng-openapi-gen": "^1.1.1",
     "postcss": "^8.5.35",
     "prettier": "^3.8.1",
     "tailwindcss": "^4.3.5",

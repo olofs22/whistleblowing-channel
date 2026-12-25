@@ -4,3 +4,4 @@ package-lock.json
 *.xlf
 playwright-report/
 test-results/
+src/app/api/
