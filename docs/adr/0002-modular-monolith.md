@@ -1,6 +1,6 @@
 # 0002 Modular monolith with ports and adapters
 
-Status: Proposed · 2026-12-25
+Status: Accepted · 2026-12-25
 
 ## Context
 One developer, a small domain and high demands on testability.
