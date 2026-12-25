@@ -150,11 +150,14 @@ pull request, and `main` only accepts a pull request when the required ones are 
 | Secrets ([security.yml](.github/workflows/security.yml)) | Gitleaks searches the whole history, because a deleted key can still be read there | Yes |
 | New dependencies | Stops packages with serious known vulnerabilities before they are added | Yes |
 | CodeQL | Looks for insecure patterns in Rust, TypeScript and the workflows | Yes |
-| Dependency audit ([audit.yml](.github/workflows/audit.yml)) | Finds new vulnerabilities in packages already in use, every Monday and when a lock file changes | No, so that a new advisory does not block unrelated work |
-| [Dependabot](.github/dependabot.yml) | Proposes updates every Monday, and security fixes at once. New releases wait 7 days, because hijacked packages are often discovered quickly | Nothing is merged automatically |
+| Dependency audit ([audit.yml](.github/workflows/audit.yml)) | Finds new vulnerabilities in packages already in use, every day and when a lock file changes | No, so that a new advisory does not block unrelated work |
+| [Dependabot](.github/dependabot.yml) | Proposes security fixes as soon as they are available, without waiting. Ordinary updates come on Mondays, and new releases wait 7 days, because a hijacked package is usually the newest version | Nothing is merged automatically |
 
 GitHub also blocks pushes with recognized secrets. If a secret is ever committed, revoke it. Removing it from the code is
 not enough.
+
+If a version in use turns out to be compromised, there may be no fixed version to update to. Go back to a safe version or
+remove the package, and replace every key it could have read.
 
 **Green does not mean secure.** The checks cannot judge a design, the law or the quality of a translation. A review of the
 encryption found a weakness that every check had passed. It was fixed before the merge.
