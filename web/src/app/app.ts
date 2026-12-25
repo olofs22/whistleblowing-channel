@@ -1,12 +1,16 @@
-import { Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { SiteHeader } from './core/site-header';
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
-  styleUrl: './app.css',
-  templateUrl: './app.html',
+  imports: [RouterOutlet, SiteHeader],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-site-header />
+    <main class="mx-auto max-w-3xl px-4 py-8">
+      <router-outlet />
+    </main>
+  `,
 })
-export class App {
-  protected readonly title = signal('web');
-}
+export class App {}

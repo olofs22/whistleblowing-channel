@@ -1,6 +1,6 @@
 # 0009 Angular and Tailwind with our own UI components
 
-Status: Proposed · 2026-12-25
+Status: Accepted · 2026-12-25
 
 ## Context
 The interface should be clean, accessible and recognizably ours, with few dependencies.

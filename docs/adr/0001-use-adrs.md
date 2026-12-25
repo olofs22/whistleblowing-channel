@@ -1,6 +1,6 @@
 # 0001 Record decisions as ADRs
 
-Status: Proposed · 2026-12-25
+Status: Accepted · 2026-12-25
 
 ## Context
 This is a showcase project. Readers should understand why, not only what.
