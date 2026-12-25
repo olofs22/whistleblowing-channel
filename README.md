@@ -12,6 +12,20 @@ Rust (Axum, SQLx, PostgreSQL) and Angular with Tailwind. The interface is planne
 - Guidelines: [architecture](docs/guidelines/architecture.md), [code](docs/guidelines/code.md),
   [design](docs/guidelines/design.md), [translation](docs/guidelines/translation.md)
 
+## Run it locally
+Requires Docker with Compose.
+
+1. Copy `.env.example` to `.env`.
+2. Set `POSTGRES_PASSWORD` in `.env`. Use letters and digits only, because the password is part of a URL.
+3. Run `docker compose up --build`.
+4. Open http://localhost:8080.
+
+The site can only be reached from your own computer. http://localhost:8080/api/health/ready shows whether the API can
+reach the database.
+
+Stop with `docker compose down`. The database keeps the password it was first started with. To change it, run
+`docker compose down --volumes`, which also deletes all data, and start again.
+
 ## Milestones
 1. Foundation: workspace, Angular with English and Swedish builds, Docker Compose, CI.
 2. Submit a report and receive a receipt code, with encryption.
