@@ -1,0 +1,101 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.role, a.id AS actor, x.account_id AS assigned_to, x.case_id AS assigned_case,\n                    c.received_on, c.receipt_code_hash, k.encrypted_key\n             FROM staff_sessions s JOIN staff_accounts a ON a.id=s.account_id\n             JOIN case_assignments x ON x.account_id=a.id JOIN cases c ON c.id=x.case_id\n             JOIN case_keys k ON k.case_id=c.id\n             WHERE s.token_hash=$1 AND s.expires_at>statement_timestamp() AND a.enabled AND c.id=$2\n             FOR UPDATE OF c FOR SHARE OF a,s,x",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "role",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "staff_accounts",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "actor",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "staff_accounts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "assigned_to",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "case_assignments",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "assigned_case",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "case_assignments",
+            "name": "case_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "received_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "cases",
+            "name": "received_on"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "receipt_code_hash",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "cases",
+            "name": "receipt_code_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "encrypted_key",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "case_keys",
+            "name": "encrypted_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "33280534d15b89f3c205ad743aab61321007a3bdd35df1d32c2f917c6d468721"
+}

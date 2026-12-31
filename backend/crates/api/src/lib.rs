@@ -32,7 +32,8 @@ use utoipa::OpenApi;
         reports::submit,
         follow_up::view,
         follow_up::send_message,
-        staff::start, staff::finish, staff::session, staff::logout
+        staff::start, staff::finish, staff::session, staff::logout,
+        staff::assigned_cases, staff::handler_case, staff::reply
     ),
     tags(
         (name = "health", description = "Service status"),

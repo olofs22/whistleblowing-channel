@@ -416,3 +416,71 @@ async fn handler_read_rejects_a_changed_date_before_using_deadlines(pool: PgPool
         .unwrap();
     assert!(store.read_case(&session, id).await.is_err());
 }
+
+#[sqlx::test]
+async fn dashboard_and_replies_require_a_current_assignment(pool: PgPool) {
+    let store = EncryptedCaseStore::new(Database::from(pool.clone()), master_key());
+    store
+        .create(case(1, Report::new("First", None, None).unwrap()))
+        .await
+        .unwrap();
+    let id = stored_report(&pool).await.0;
+    store
+        .create(case(2, Report::new("Second", None, None).unwrap()))
+        .await
+        .unwrap();
+    let other: Uuid = sqlx::query_scalar("SELECT id FROM cases WHERE id <> $1")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let handler = staff_session(&pool, "handler", 1, id).await;
+    let admin = staff_session(&pool, "administrator", 2, id).await;
+    let colleague = staff_session(&pool, "handler", 3, other).await;
+    let today = "2027-01-11".parse().unwrap();
+    let text = || MessageText::new("Thank you").unwrap();
+    let assigned = store.assigned(&handler).await.unwrap();
+    assert_eq!(assigned.len(), 1);
+    assert_eq!(assigned[0].0, id);
+    assert!(store.assigned(&admin).await.unwrap().is_empty());
+    for denied in [&admin, &colleague, &SessionHash([0; 32])] {
+        assert!(!store.reply(denied, id, text(), today).await.unwrap());
+    }
+    let from_reporter = Message {
+        author: Author::Reporter,
+        sent_on: today,
+        text: MessageText::new("Additional details").unwrap(),
+    };
+    let (a, b) = tokio::join!(
+        store.reply(&handler, id, text(), today),
+        store.add_message(ReceiptCodeHash([1; 32]), from_reporter)
+    );
+    assert!(a.unwrap());
+    assert_eq!(b.unwrap(), AddedMessage::Added);
+    let view = store.read_case(&handler, id).await.unwrap().unwrap();
+    assert_eq!(view.messages.len(), 2);
+    let reporter = store.find(ReceiptCodeHash([1; 32])).await.unwrap().unwrap();
+    assert_eq!(reporter.messages, view.messages);
+    assert!(
+        reporter
+            .messages
+            .iter()
+            .any(|m| m.author == Author::CaseHandler && m.text == text() && m.sent_on == today)
+    );
+    sqlx::query("DELETE FROM case_assignments WHERE case_id=$1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(store.assigned(&handler).await.unwrap().is_empty());
+    assert!(!store.reply(&handler, id, text(), today).await.unwrap());
+    assert!(
+        store
+            .find(ReceiptCodeHash([2; 32]))
+            .await
+            .unwrap()
+            .unwrap()
+            .messages
+            .is_empty()
+    );
+}

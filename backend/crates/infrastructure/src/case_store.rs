@@ -4,13 +4,14 @@ use application::{
     ports::{PortError, ReceiptCodeHash},
     submit_report::{CaseStore, NewCase},
 };
+use chrono::NaiveDate;
 use domain::message::{Author, MAX_REPORTER_MESSAGES, MessageText};
 use domain::report::Report;
 use uuid::Uuid;
 
 use crate::{
     database::Database,
-    encryption::{Field, MasterKey},
+    encryption::{CaseKey, Field, MasterKey},
 };
 
 /// Keeps cases in PostgreSQL. Only ciphertext is sent to the database.
@@ -81,11 +82,105 @@ impl CaseStore for EncryptedCaseStore {
 }
 
 impl HandlerCases for EncryptedCaseStore {
+    async fn assigned(&self, session: &SessionHash) -> Result<Vec<(Uuid, NaiveDate)>, PortError> {
+        let rows = sqlx::query!(
+            "SELECT a.role, a.id AS actor, x.account_id AS assigned_to, x.case_id AS assigned_case,
+                    c.id, c.received_on, c.receipt_code_hash, k.encrypted_key
+             FROM staff_sessions s JOIN staff_accounts a ON a.id=s.account_id
+             JOIN case_assignments x ON x.account_id=a.id JOIN cases c ON c.id=x.case_id
+             JOIN case_keys k ON k.case_id=c.id
+             WHERE s.token_hash=$1 AND s.expires_at>statement_timestamp() AND a.enabled
+             ORDER BY c.received_on, c.id",
+            session.0.as_slice()
+        )
+        .fetch_all(self.database.pool())
+        .await
+        .map_err(PortError::new)?;
+        let mut cases = Vec::new();
+        for row in rows {
+            let access = CaseAccess {
+                is_handler: row.role == "handler",
+                actor: row.actor,
+                assigned_to: row.assigned_to,
+                assigned_case: row.assigned_case,
+            };
+            if access.allows(row.id) {
+                self.master_key
+                    .open_case_key(
+                        row.id,
+                        stored_hash(row.receipt_code_hash)?,
+                        row.received_on,
+                        &row.encrypted_key,
+                    )
+                    .map_err(PortError::new)?;
+                cases.push((row.id, row.received_on));
+            }
+        }
+        Ok(cases)
+    }
+
+    async fn reply(
+        &self,
+        session: &SessionHash,
+        case_id: Uuid,
+        text: MessageText,
+        today: NaiveDate,
+    ) -> Result<bool, PortError> {
+        let mut tx = self.database.pool().begin().await.map_err(PortError::new)?;
+        let Some(row) =
+            sqlx::query!(
+            "SELECT a.role, a.id AS actor, x.account_id AS assigned_to, x.case_id AS assigned_case,
+                    c.received_on, c.receipt_code_hash, k.encrypted_key
+             FROM staff_sessions s JOIN staff_accounts a ON a.id=s.account_id
+             JOIN case_assignments x ON x.account_id=a.id JOIN cases c ON c.id=x.case_id
+             JOIN case_keys k ON k.case_id=c.id
+             WHERE s.token_hash=$1 AND s.expires_at>statement_timestamp() AND a.enabled AND c.id=$2
+             FOR UPDATE OF c FOR SHARE OF a,s,x", session.0.as_slice(),case_id
+        )
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(PortError::new)?
+        else {
+            return Ok(false);
+        };
+        let access = CaseAccess {
+            is_handler: row.role == "handler",
+            actor: row.actor,
+            assigned_to: row.assigned_to,
+            assigned_case: row.assigned_case,
+        };
+        if !access.allows(case_id) {
+            return Ok(false);
+        }
+        let message = Message {
+            author: Author::CaseHandler,
+            text,
+            sent_on: today,
+        };
+        append_message(
+            &mut tx,
+            &self.master_key,
+            case_id,
+            stored_hash(row.receipt_code_hash)?,
+            row.received_on,
+            &row.encrypted_key,
+            message,
+        )
+        .await?;
+        tx.commit().await.map_err(PortError::new)?;
+        Ok(true)
+    }
+
     async fn read_case(
         &self,
         session: &SessionHash,
         case_id: Uuid,
     ) -> Result<Option<HandlerCase>, PortError> {
+        let mut tx = self.database.pool().begin().await.map_err(PortError::new)?;
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            .execute(&mut *tx)
+            .await
+            .map_err(PortError::new)?;
         let Some(row) = sqlx::query!(
             r#"SELECT a.role, x.account_id AS assigned_to, a.id AS actor, x.case_id AS assigned_case,
                       c.received_on, c.receipt_code_hash, k.encrypted_key,
@@ -101,7 +196,7 @@ impl HandlerCases for EncryptedCaseStore {
             session.0.as_slice(),
             case_id,
         )
-        .fetch_optional(self.database.pool())
+        .fetch_optional(&mut *tx)
         .await
         .map_err(PortError::new)?
         else {
@@ -114,19 +209,11 @@ impl HandlerCases for EncryptedCaseStore {
             assigned_to: row.assigned_to,
             assigned_case: row.assigned_case,
         };
-        access.open(case_id, || {
-            let hash = row
-                .receipt_code_hash
-                .try_into()
-                .map_err(|_| PortError::new("invalid receipt code hash length"))?;
+        let Some((mut view, key)) = access.open(case_id, || {
+            let hash = stored_hash(row.receipt_code_hash)?;
             let key = self
                 .master_key
-                .open_case_key(
-                    case_id,
-                    ReceiptCodeHash(hash),
-                    row.received_on,
-                    &row.encrypted_key,
-                )
+                .open_case_key(case_id, hash, row.received_on, &row.encrypted_key)
                 .map_err(PortError::new)?;
             let optional = |field, data: Option<Vec<u8>>| {
                 data.map(|bytes| key.decrypt(field, &bytes))
@@ -144,8 +231,14 @@ impl HandlerCases for EncryptedCaseStore {
                 identity.as_ref().map(|s| s.as_str()),
             )
             .map_err(PortError::new)?;
-            Ok((row.received_on, report))
-        })
+            Ok((row.received_on, report, key))
+        })?
+        else {
+            return Ok(None);
+        };
+        view.messages = read_messages(&mut *tx, case_id, &key).await?;
+        tx.commit().await.map_err(PortError::new)?;
+        Ok(Some(view))
     }
 }
 
@@ -168,30 +261,7 @@ impl ReporterCases for EncryptedCaseStore {
             .open_case_key(case.id, code, case.received_on, &case.encrypted_key)
             .map_err(PortError::new)?;
 
-        let messages = sqlx::query!(
-            "SELECT number, author, sent_on, body FROM messages WHERE case_id = $1 ORDER BY number",
-            case.id,
-        )
-        .fetch_all(self.database.pool())
-        .await
-        .map_err(PortError::new)?
-        .into_iter()
-        .map(|row| {
-            let author = author_from_column(&row.author)?;
-            let field = Field::Message {
-                author,
-                number: row.number,
-                sent_on: row.sent_on,
-            };
-            let text = key.decrypt(field, &row.body).map_err(PortError::new)?;
-            Ok(Message {
-                author,
-                sent_on: row.sent_on,
-                text: MessageText::new(&text).map_err(PortError::new)?,
-            })
-        })
-        .collect::<Result<_, PortError>>()?;
-
+        let messages = read_messages(self.database.pool(), case.id, &key).await?;
         Ok(Some(StoredCase {
             received_on: case.received_on,
             messages,
@@ -219,42 +289,18 @@ impl ReporterCases for EncryptedCaseStore {
         else {
             return Ok(AddedMessage::CaseNotFound);
         };
-        let existing = sqlx::query!(
-            r#"SELECT COALESCE(MAX(number), 0) AS "last!", COUNT(*) FILTER (WHERE author = 'reporter') AS "from_reporter!"
-             FROM messages WHERE case_id = $1"#,
+        let result = append_message(
+            &mut transaction,
+            &self.master_key,
             case.id,
+            code,
+            case.received_on,
+            &case.encrypted_key,
+            message,
         )
-        .fetch_one(&mut *transaction)
-        .await
-        .map_err(PortError::new)?;
-        if message.author == Author::Reporter && existing.from_reporter >= MAX_REPORTER_MESSAGES {
-            return Ok(AddedMessage::CaseFull);
-        }
-        let number = existing.last + 1;
-
-        let field = Field::Message {
-            author: message.author,
-            number,
-            sent_on: message.sent_on,
-        };
-        let body = self
-            .master_key
-            .open_case_key(case.id, code, case.received_on, &case.encrypted_key)
-            .and_then(|key| key.encrypt(field, message.text.as_str()))
-            .map_err(PortError::new)?;
-        sqlx::query!(
-            "INSERT INTO messages (case_id, number, author, sent_on, body) VALUES ($1, $2, $3, $4, $5)",
-            case.id,
-            number,
-            author_to_column(message.author),
-            message.sent_on,
-            body,
-        )
-        .execute(&mut *transaction)
-        .await
-        .map_err(PortError::new)?;
+        .await?;
         transaction.commit().await.map_err(PortError::new)?;
-        Ok(AddedMessage::Added)
+        Ok(result)
     }
 }
 
@@ -271,4 +317,86 @@ fn author_from_column(text: &str) -> Result<Author, PortError> {
         "case_handler" => Ok(Author::CaseHandler),
         _ => Err(PortError::new("unknown author of a message")),
     }
+}
+
+async fn read_messages<'a>(
+    db: impl sqlx::Executor<'a, Database = sqlx::Postgres>,
+    id: Uuid,
+    key: &CaseKey,
+) -> Result<Vec<Message>, PortError> {
+    sqlx::query!(
+        "SELECT number, author, sent_on, body FROM messages WHERE case_id = $1 ORDER BY number",
+        id,
+    )
+    .fetch_all(db)
+    .await
+    .map_err(PortError::new)?
+    .into_iter()
+    .map(|row| {
+        let author = author_from_column(&row.author)?;
+        let field = Field::Message {
+            author,
+            number: row.number,
+            sent_on: row.sent_on,
+        };
+        let text = key.decrypt(field, &row.body).map_err(PortError::new)?;
+        Ok(Message {
+            author,
+            sent_on: row.sent_on,
+            text: MessageText::new(&text).map_err(PortError::new)?,
+        })
+    })
+    .collect::<Result<_, PortError>>()
+}
+
+// Both writers hold the same cases row lock until the insert commits.
+async fn append_message(
+    transaction: &mut sqlx::PgConnection,
+    master_key: &MasterKey,
+    id: Uuid,
+    code: ReceiptCodeHash,
+    received_on: NaiveDate,
+    encrypted_key: &[u8],
+    message: Message,
+) -> Result<AddedMessage, PortError> {
+    let existing = sqlx::query!(
+            r#"SELECT COALESCE(MAX(number), 0) AS "last!", COUNT(*) FILTER (WHERE author = 'reporter') AS "from_reporter!"
+             FROM messages WHERE case_id = $1"#,
+            id,
+        )
+        .fetch_one(&mut *transaction)
+        .await
+        .map_err(PortError::new)?;
+    if message.author == Author::Reporter && existing.from_reporter >= MAX_REPORTER_MESSAGES {
+        return Ok(AddedMessage::CaseFull);
+    }
+    let number = existing.last + 1;
+
+    let field = Field::Message {
+        author: message.author,
+        number,
+        sent_on: message.sent_on,
+    };
+    let body = master_key
+        .open_case_key(id, code, received_on, encrypted_key)
+        .and_then(|key| key.encrypt(field, message.text.as_str()))
+        .map_err(PortError::new)?;
+    sqlx::query!(
+        "INSERT INTO messages (case_id, number, author, sent_on, body) VALUES ($1, $2, $3, $4, $5)",
+        id,
+        number,
+        author_to_column(message.author),
+        message.sent_on,
+        body,
+    )
+    .execute(&mut *transaction)
+    .await
+    .map_err(PortError::new)?;
+
+    Ok(AddedMessage::Added)
+}
+fn stored_hash(bytes: Vec<u8>) -> Result<ReceiptCodeHash, PortError> {
+    Ok(ReceiptCodeHash(bytes.try_into().map_err(|_| {
+        PortError::new("invalid receipt code hash length")
+    })?))
 }

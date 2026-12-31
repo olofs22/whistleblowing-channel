@@ -45,7 +45,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let cases = EncryptedCaseStore::new(database.clone(), MasterKey::new(config.master_key));
     let codes = HmacReceiptCodes::new(config.receipt_code_key);
     let submit_report = SubmitReport::new(cases.clone(), codes.clone(), SystemClock);
-    let follow_up = FollowUp::new(cases, codes, SystemClock);
+    let follow_up = FollowUp::new(cases.clone(), codes, SystemClock);
     let origin = match env::var("STAFF_ORIGIN") {
         Ok(origin) => origin,
         Err(env::VarError::NotPresent) => "http://localhost:8080".to_owned(),
@@ -57,7 +57,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         Arc::new(submit_report),
         Arc::new(follow_up),
     )
-    .merge(api::staff::routes(auth));
+    .merge(api::staff::routes(auth, cases));
     let listener = TcpListener::bind(config.bind_address).await?;
     tracing::info!(address = %listener.local_addr()?, "listening");
 

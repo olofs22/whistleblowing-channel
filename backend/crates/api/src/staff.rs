@@ -1,4 +1,9 @@
+use crate::follow_up::CaseMessage;
 use crate::problem::Problem;
+use application::{
+    handler::{HandlerCases, SessionHash},
+    ports::Clock,
+};
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, State, rejection::JsonRejection},
@@ -6,8 +11,14 @@ use axum::{
     response::{IntoResponse, Response},
     routing::post,
 };
+use chrono::NaiveDate;
+use domain::{
+    deadlines,
+    message::{InvalidMessage, MessageText},
+};
 use infrastructure::passkeys::{AuthError, CHALLENGE_SECONDS, Passkeys, SESSION_SECONDS};
-use serde::Deserialize;
+use infrastructure::{case_store::EncryptedCaseStore, clock::SystemClock};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
 use utoipa::ToSchema;
@@ -15,14 +26,31 @@ use utoipa::ToSchema;
 const CHALLENGE: &str = "__Host-staff-challenge";
 const SESSION: &str = "__Host-staff-session";
 
-pub fn routes(auth: Passkeys) -> Router {
+type Dashboard = (Arc<Passkeys>, EncryptedCaseStore);
+
+pub fn routes(auth: Passkeys, cases: EncryptedCaseStore) -> Router {
+    let auth = Arc::new(auth);
+    let dashboard = Router::new()
+        .route("/api/staff/cases", post(assigned_cases))
+        .route("/api/staff/case", post(handler_case))
+        .route("/api/staff/reply", post(reply))
+        .with_state((auth.clone(), cases));
     Router::new()
         .route("/api/staff/start", post(start))
         .route("/api/staff/finish", post(finish))
         .route("/api/staff/session", post(session))
         .route("/api/staff/logout", post(logout))
+        .with_state(auth)
+        .merge(dashboard)
         .layer(DefaultBodyLimit::max(65536))
-        .with_state(Arc::new(auth))
+        .layer(axum::middleware::map_response(
+            |mut response: Response| async move {
+                response
+                    .headers_mut()
+                    .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+                response
+            },
+        ))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -140,4 +168,119 @@ pub async fn logout(
     set_cookie(&mut response, SESSION, "", 0)?;
     set_cookie(&mut response, CHALLENGE, "", 0)?;
     Ok(response)
+}
+
+async fn verified(auth: &Passkeys, headers: &HeaderMap) -> Result<SessionHash, Problem> {
+    same_origin(auth, headers)?;
+    Ok(auth
+        .session(cookie(headers, SESSION).ok_or(AuthError::Denied)?)
+        .await?)
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AssignedCase {
+    id: String,
+    received_on: NaiveDate,
+    acknowledgement_due: NaiveDate,
+    feedback_due: NaiveDate,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CaseRequest {
+    id: String,
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct StaffCase {
+    dates: AssignedCase,
+    what_happened: String,
+    where_and_when: Option<String>,
+    reporter_identity: Option<String>,
+    messages: Vec<CaseMessage>,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReplyRequest {
+    id: String,
+    #[schema(min_length = 1, max_length = 5000)]
+    text: String,
+}
+
+#[utoipa::path(post,path="/api/staff/cases",tag="staff",operation_id="assignedCases",
+ responses((status=200,body=[AssignedCase]),(status=401,body=Problem),(status=503,body=Problem)))]
+pub async fn assigned_cases(
+    State((auth, store)): State<Dashboard>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<AssignedCase>>, Problem> {
+    let session = verified(&auth, &headers).await?;
+    let list = store
+        .assigned(&session)
+        .await
+        .map_err(|_| Problem::service_unavailable())?;
+    Ok(Json(
+        list.into_iter()
+            .map(|(id, received_on)| AssignedCase {
+                id: id.to_string(),
+                received_on,
+                acknowledgement_due: deadlines::acknowledgement_due(received_on),
+                feedback_due: deadlines::feedback_due(received_on, None),
+            })
+            .collect(),
+    ))
+}
+
+#[utoipa::path(post,path="/api/staff/case",tag="staff",operation_id="handlerCase",request_body=CaseRequest,
+ responses((status=200,body=StaffCase),(status=401,body=Problem),(status=404,body=Problem),(status=503,body=Problem)))]
+pub async fn handler_case(
+    State((auth, store)): State<Dashboard>,
+    headers: HeaderMap,
+    body: Result<Json<CaseRequest>, JsonRejection>,
+) -> Result<Json<StaffCase>, Problem> {
+    let session = verified(&auth, &headers).await?;
+    let id = body?.id.parse().map_err(|_| Problem::case_not_found())?;
+    let view = store
+        .read_case(&session, id)
+        .await
+        .map_err(|_| Problem::service_unavailable())?
+        .ok_or_else(Problem::case_not_found)?;
+    Ok(Json(StaffCase {
+        dates: AssignedCase {
+            id: id.to_string(),
+            received_on: view.received_on,
+            acknowledgement_due: view.acknowledgement_due,
+            feedback_due: view.feedback_due,
+        },
+        what_happened: view.report.what_happened().to_owned(),
+        where_and_when: view.report.where_and_when().map(str::to_owned),
+        reporter_identity: view.report.reporter_identity().map(str::to_owned),
+        messages: view.messages.into_iter().map(Into::into).collect(),
+    }))
+}
+
+#[utoipa::path(post,path="/api/staff/reply",tag="staff",request_body=ReplyRequest,
+ responses((status=204,description="Reply sent"),(status=401,body=Problem),(status=404,body=Problem),(status=422,body=Problem),(status=503,body=Problem)))]
+pub async fn reply(
+    State((auth, store)): State<Dashboard>,
+    headers: HeaderMap,
+    body: Result<Json<ReplyRequest>, JsonRejection>,
+) -> Result<StatusCode, Problem> {
+    let session = verified(&auth, &headers).await?;
+    let Json(input) = body?;
+    let id = input.id.parse().map_err(|_| Problem::case_not_found())?;
+    let text = MessageText::new(&input.text).map_err(|error| match error {
+        InvalidMessage::Empty => Problem::message_empty(),
+        InvalidMessage::TooLong => Problem::message_too_long(),
+    })?;
+    if !store
+        .reply(&session, id, text, SystemClock.today())
+        .await
+        .map_err(|_| Problem::service_unavailable())?
+    {
+        return Err(Problem::case_not_found());
+    }
+    Ok(StatusCode::NO_CONTENT)
 }

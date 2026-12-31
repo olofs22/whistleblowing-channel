@@ -257,6 +257,102 @@
         }
       }
     },
+    "/api/staff/case": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "handlerCase",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffCase"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/cases": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "assignedCases",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssignedCase"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/staff/finish": {
       "post": {
         "tags": [
@@ -307,6 +403,65 @@
         "responses": {
           "204": {
             "description": "Session revoked"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/reply": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "reply",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Reply sent"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "503": {
             "content": {
@@ -402,6 +557,32 @@
   },
   "components": {
     "schemas": {
+      "AssignedCase": {
+        "type": "object",
+        "required": [
+          "id",
+          "receivedOn",
+          "acknowledgementDue",
+          "feedbackDue"
+        ],
+        "properties": {
+          "acknowledgementDue": {
+            "type": "string",
+            "format": "date"
+          },
+          "feedbackDue": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
       "CaseMessage": {
         "type": "object",
         "required": [
@@ -421,6 +602,18 @@
             "type": "string"
           }
         }
+      },
+      "CaseRequest": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "HealthStatus": {
         "type": "object",
@@ -461,6 +654,24 @@
             "type": "string"
           }
         }
+      },
+      "ReplyRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
       },
       "ReporterCase": {
         "type": "object",
@@ -518,6 +729,40 @@
         "enum": [
           "ok"
         ]
+      },
+      "StaffCase": {
+        "type": "object",
+        "required": [
+          "dates",
+          "whatHappened",
+          "messages"
+        ],
+        "properties": {
+          "dates": {
+            "$ref": "#/components/schemas/AssignedCase"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseMessage"
+            }
+          },
+          "reporterIdentity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whatHappened": {
+            "type": "string"
+          },
+          "whereAndWhen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "Start": {
         "type": "object",
