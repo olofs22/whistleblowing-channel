@@ -61,7 +61,8 @@ to it can delete the last messages of a case without a trace until there is an a
 ### Confidentiality
 The Whistleblower Act has a duty of confidentiality about identities (R13), and only designated people may have access (R9).
 - **Built:** encryption, and a name is optional.
-- **Planned:** access checked per case, administrators without access to content
+- **Backend only:** reading a report requires an active handler session and assignment to that case. Administrators cannot read reports through this path.
+- **Planned:** passkey sign-in and the case handler interface
   ([ADR 0006](docs/adr/0006-case-handler-authentication.md)), and a log of who did what
   ([ADR 0008](docs/adr/0008-audit-log.md)).
 
@@ -83,7 +84,7 @@ An employer that ran the service would be the controller, and would need its own
 ## Status
 A reporter can submit a report, open the case with the receipt code, see the deadlines and send messages.
 Nobody can read or answer them yet. Still missing:
-- Any way for a case handler to read reports and answer messages (milestone 4).
+- A sign-in page and a case handler interface for reading reports and answering messages (milestone 4).
 - Attachments.
 
 ## Documentation
