@@ -22,6 +22,7 @@ export const routes: Routes = [
   },
   {
     path: 'staff',
+    canDeactivate: [unsavedWorkGuard],
     title: $localize`:@@staff.pageTitle:Case handler sign-in – Whistleblowing channel`,
     loadComponent: () => import('./features/staff/staff-page').then((m) => m.StaffPage),
   },

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Dashboard } from './dashboard';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Api } from '../../api/api';
 import { finish, logout, session, start } from '../../api/functions';
@@ -8,19 +16,26 @@ import { Title } from '../../shared/ui/title';
 
 @Component({
   selector: 'app-staff-page',
-  imports: [Button, Page, Title],
+  imports: [Button, Page, Title, Dashboard],
+  host: { '(window:beforeunload)': 'warn($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-page>
-      <h1 uiTitle i18n="@@staff.title">Case handler sign-in</h1>
       @if (signedIn()) {
-        <p role="status" class="mt-6" i18n="@@staff.signedIn">
-          You are signed in. Sign out before leaving this device.
-        </p>
-        <button uiButton class="mt-6" [disabled]="busy()" (click)="signOut()" i18n="@@staff.out">
-          Sign out
-        </button>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 uiTitle i18n="@@desk.title">Case dashboard</h1>
+            <p class="mt-2 text-base" i18n="@@staff.signedIn">
+              Sign out before leaving this device.
+            </p>
+          </div>
+          <button uiButton [disabled]="busy()" (click)="signOut()" i18n="@@staff.out">
+            Sign out
+          </button>
+        </div>
+        <app-dashboard (sessionEnded)="endSession()" />
       } @else if (ready()) {
+        <h1 uiTitle i18n="@@staff.title">Case handler sign-in</h1>
         <p class="mt-4" i18n="@@staff.description">
           Use your staff account ID and passkey. If this is your first visit, have your invitation
           ready.
@@ -81,6 +96,21 @@ import { Title } from '../../shared/ui/title';
   `,
 })
 export class StaffPage {
+  private readonly dashboard = viewChild(Dashboard);
+  hasUnsavedWork() {
+    return !!this.dashboard()?.draft();
+  }
+  protected warn(event: BeforeUnloadEvent) {
+    if (this.hasUnsavedWork()) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  }
+  protected endSession() {
+    this.signedIn.set(false);
+    this.enrolling.set(false);
+    this.error.set($localize`:@@desk.expired:Your session ended. Sign in again.`);
+  }
   private readonly api = inject(Api);
   private readonly abort = new AbortController();
   protected readonly ready = signal(false);
@@ -150,6 +180,11 @@ export class StaffPage {
   }
 
   protected async signOut() {
+    if (
+      this.hasUnsavedWork() &&
+      !window.confirm($localize`:@@desk.discard:Discard the unsent reply?`)
+    )
+      return;
     this.busy.set(true);
     this.error.set('');
     try {

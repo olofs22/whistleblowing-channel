@@ -323,8 +323,8 @@
         <target>Logga in som handläggare</target>
       </trans-unit>
       <trans-unit id="staff.signedIn" datatype="html">
-        <source> You are signed in. Sign out before leaving this device. </source>
-        <target>Du är inloggad. Logga ut innan du lämnar enheten.</target>
+        <source>Sign out before leaving this device.</source>
+        <target>Logga ut innan du lämnar enheten.</target>
       </trans-unit>
       <trans-unit id="staff.out" datatype="html">
         <source> Sign out </source>
@@ -369,6 +369,102 @@
       <trans-unit id="staff.logoutFailed" datatype="html">
         <source>Sign-out failed. Try again before leaving this device.</source>
         <target>Det gick inte att logga ut. Försök igen innan du lämnar enheten.</target>
+      </trans-unit>
+      <trans-unit id="desk.back" datatype="html">
+        <source> All assigned cases </source>
+        <target>Alla tilldelade ärenden</target>
+      </trans-unit>
+      <trans-unit id="desk.assigned" datatype="html">
+        <source> Assigned cases </source>
+        <target>Tilldelade ärenden</target>
+      </trans-unit>
+      <trans-unit id="desk.refresh" datatype="html">
+        <source> Refresh </source>
+        <target>Uppdatera</target>
+      </trans-unit>
+      <trans-unit id="desk.case" datatype="html">
+        <source>Case</source>
+        <target>Ärende</target>
+      </trans-unit>
+      <trans-unit id="desk.open" datatype="html">
+        <source>Open case</source>
+        <target>Öppna ärende</target>
+      </trans-unit>
+      <trans-unit id="desk.received" datatype="html">
+        <source>Received</source>
+        <target>Mottaget</target>
+      </trans-unit>
+      <trans-unit id="desk.ack" datatype="html">
+        <source>Confirm receipt by</source>
+        <target>Bekräfta senast</target>
+      </trans-unit>
+      <trans-unit id="desk.feedback" datatype="html">
+        <source>Give feedback by</source>
+        <target>Återkoppla senast</target>
+      </trans-unit>
+      <trans-unit id="desk.empty" datatype="html">
+        <source> No cases are assigned to you. </source>
+        <target>Du har inga tilldelade ärenden.</target>
+      </trans-unit>
+      <trans-unit id="desk.report" datatype="html">
+        <source>Report</source>
+        <target>Rapport</target>
+      </trans-unit>
+      <trans-unit id="desk.where" datatype="html">
+        <source>Where and when</source>
+        <target>Var och när</target>
+      </trans-unit>
+      <trans-unit id="desk.identity" datatype="html">
+        <source>Reporter details</source>
+        <target>Uppgifter om rapportören</target>
+      </trans-unit>
+      <trans-unit id="desk.reporter" datatype="html">
+        <source>Reporter</source>
+        <target>Rapportör</target>
+      </trans-unit>
+      <trans-unit id="desk.handler" datatype="html">
+        <source>Case handler</source>
+        <target>Handläggare</target>
+      </trans-unit>
+      <trans-unit id="desk.write" datatype="html">
+        <source>Reply to the reporter</source>
+        <target>Svara rapportören</target>
+      </trans-unit>
+      <trans-unit id="desk.hint" datatype="html">
+        <source>The reporter can read this message. You cannot edit it after sending.</source>
+        <target>Rapportören kan läsa meddelandet. Du kan inte ändra det efter att du har skickat det.</target>
+      </trans-unit>
+      <trans-unit id="desk.send" datatype="html">
+        <source>Send reply</source>
+        <target>Skicka svar</target>
+      </trans-unit>
+      <trans-unit id="desk.unavailable" datatype="html">
+        <source>Could not load your cases. Check your access and refresh.</source>
+        <target>Det gick inte att läsa in dina ärenden. Kontrollera din behörighet och uppdatera sidan.</target>
+      </trans-unit>
+      <trans-unit id="desk.discard" datatype="html">
+        <source>Discard the unsent reply?</source>
+        <target>Vill du kasta det oskickade svaret?</target>
+      </trans-unit>
+      <trans-unit id="desk.required" datatype="html">
+        <source>Write a reply first.</source>
+        <target>Skriv ett svar först.</target>
+      </trans-unit>
+      <trans-unit id="desk.sent" datatype="html">
+        <source>Reply sent.</source>
+        <target>Svaret har skickats.</target>
+      </trans-unit>
+      <trans-unit id="desk.uncertain" datatype="html">
+        <source>Could not confirm delivery. Refresh the messages before trying again.</source>
+        <target>Det gick inte att bekräfta att svaret skickades. Uppdatera meddelandena innan du försöker igen.</target>
+      </trans-unit>
+      <trans-unit id="desk.title" datatype="html">
+        <source>Case dashboard</source>
+        <target>Ärendeöversikt</target>
+      </trans-unit>
+      <trans-unit id="desk.expired" datatype="html">
+        <source>Your session ended. Sign in again.</source>
+        <target>Din session har avslutats. Logga in igen.</target>
       </trans-unit>
     </body>
   </file>

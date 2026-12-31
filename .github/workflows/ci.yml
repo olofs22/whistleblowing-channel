@@ -111,7 +111,7 @@ jobs:
         run: |
           PASSKEY_TEST_DB="$(docker compose ps -q db)"
           test -n "$PASSKEY_TEST_DB"
-          export PASSKEY_TEST_DB
+          PASSKEY_TEST_DB="$PASSKEY_TEST_DB" npx playwright test passkey.spec.ts
           npm run e2e
       - name: Smoke test
         run: bash scripts/smoke.sh
