@@ -314,6 +314,62 @@
         <source>Language</source>
         <target>Språk</target>
       </trans-unit>
+      <trans-unit id="staff.pageTitle" datatype="html">
+        <source>Case handler sign-in – Whistleblowing channel</source>
+        <target>Logga in som handläggare – Visselblåsarkanal</target>
+      </trans-unit>
+      <trans-unit id="staff.title" datatype="html">
+        <source>Case handler sign-in</source>
+        <target>Logga in som handläggare</target>
+      </trans-unit>
+      <trans-unit id="staff.signedIn" datatype="html">
+        <source> You are signed in. Sign out before leaving this device. </source>
+        <target>Du är inloggad. Logga ut innan du lämnar enheten.</target>
+      </trans-unit>
+      <trans-unit id="staff.out" datatype="html">
+        <source> Sign out </source>
+        <target>Logga ut</target>
+      </trans-unit>
+      <trans-unit id="staff.description" datatype="html">
+        <source> Use your staff account ID and passkey. If this is your first visit, have your invitation ready. </source>
+        <target>Använd ditt konto-id och din passnyckel. Ha din inbjudan till hands om det är första gången du loggar in.</target>
+      </trans-unit>
+      <trans-unit id="staff.account" datatype="html">
+        <source>Staff account ID</source>
+        <target>Konto-id för handläggare</target>
+      </trans-unit>
+      <trans-unit id="staff.first" datatype="html">
+        <source>Create my first passkey</source>
+        <target>Skapa min första passnyckel</target>
+      </trans-unit>
+      <trans-unit id="staff.invite" datatype="html">
+        <source>One-time invitation</source>
+        <target>Engångskod från inbjudan</target>
+      </trans-unit>
+      <trans-unit id="staff.create" datatype="html">
+        <source>Create passkey and sign in</source>
+        <target>Skapa passnyckel och logga in</target>
+      </trans-unit>
+      <trans-unit id="staff.in" datatype="html">
+        <source>Sign in with a passkey</source>
+        <target>Logga in med passnyckel</target>
+      </trans-unit>
+      <trans-unit id="staff.wait" datatype="html">
+        <source>Please wait…</source>
+        <target>Vänta…</target>
+      </trans-unit>
+      <trans-unit id="staff.unavailable" datatype="html">
+        <source>Could not check your session. Reload the page to try again.</source>
+        <target>Det gick inte att kontrollera om du är inloggad. Ladda om sidan och försök igen.</target>
+      </trans-unit>
+      <trans-unit id="staff.failed" datatype="html">
+        <source>Sign-in failed. Check your details and try again in a browser that supports passkeys.</source>
+        <target>Det gick inte att logga in. Kontrollera dina uppgifter och försök igen i en webbläsare som stöder passnycklar.</target>
+      </trans-unit>
+      <trans-unit id="staff.logoutFailed" datatype="html">
+        <source>Sign-out failed. Try again before leaving this device.</source>
+        <target>Det gick inte att logga ut. Försök igen innan du lämnar enheten.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

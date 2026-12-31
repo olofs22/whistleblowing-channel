@@ -21,6 +21,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/follow-up/follow-up-page').then((m) => m.FollowUpPage),
   },
   {
+    path: 'staff',
+    title: $localize`:@@staff.pageTitle:Case handler sign-in – Whistleblowing channel`,
+    loadComponent: () => import('./features/staff/staff-page').then((m) => m.StaffPage),
+  },
+  {
     path: '**',
     title: $localize`:@@notFound.pageTitle:Page not found – Whistleblowing channel`,
     loadComponent: () => import('./core/not-found').then((m) => m.NotFound),

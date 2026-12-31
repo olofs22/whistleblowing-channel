@@ -108,7 +108,11 @@ jobs:
           npx playwright install --with-deps --only-shell chromium
       - name: Browser tests
         working-directory: web
-        run: npm run e2e
+        run: |
+          PASSKEY_TEST_DB="$(docker compose ps -q db)"
+          test -n "$PASSKEY_TEST_DB"
+          export PASSKEY_TEST_DB
+          npm run e2e
       - name: Smoke test
         run: bash scripts/smoke.sh
       - name: Show container logs
