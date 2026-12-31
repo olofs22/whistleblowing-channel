@@ -3,7 +3,8 @@ name: Dependency audit
 # Separate from CI, so a new advisory does not block unrelated pull requests.
 on:
   schedule:
-    - cron: "0 5 * * 1"
+    # Daily, because a version already in use can turn out to be compromised.
+    - cron: "0 5 * * *"
   workflow_dispatch:
   pull_request:
     paths:

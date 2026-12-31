@@ -1,9 +1,9 @@
 use application::{
-    follow_up::{Message, ReporterCases, StoredCase},
+    follow_up::{AddedMessage, Message, ReporterCases, StoredCase},
     ports::{PortError, ReceiptCodeHash},
     submit_report::{CaseStore, NewCase},
 };
-use domain::message::{Author, MessageText};
+use domain::message::{Author, MAX_REPORTER_MESSAGES, MessageText};
 use uuid::Uuid;
 
 use crate::{
@@ -32,7 +32,7 @@ impl CaseStore for EncryptedCaseStore {
         let id = Uuid::new_v4();
         let (key, encrypted_key) = self
             .master_key
-            .create_case_key(id, case.receipt_code_hash)
+            .create_case_key(id, case.receipt_code_hash, case.received_on)
             .map_err(PortError::new)?;
         let encrypt = |field, text: Option<&str>| {
             text.map(|text| key.encrypt(field, text))
@@ -94,7 +94,7 @@ impl ReporterCases for EncryptedCaseStore {
         };
         let key = self
             .master_key
-            .open_case_key(case.id, code, &case.encrypted_key)
+            .open_case_key(case.id, code, case.received_on, &case.encrypted_key)
             .map_err(PortError::new)?;
 
         let messages = sqlx::query!(
@@ -110,6 +110,7 @@ impl ReporterCases for EncryptedCaseStore {
             let field = Field::Message {
                 author,
                 number: row.number,
+                sent_on: row.sent_on,
             };
             let text = key.decrypt(field, &row.body).map_err(PortError::new)?;
             Ok(Message {
@@ -130,11 +131,12 @@ impl ReporterCases for EncryptedCaseStore {
         &self,
         code: ReceiptCodeHash,
         message: Message,
-    ) -> Result<bool, PortError> {
+    ) -> Result<AddedMessage, PortError> {
         let mut transaction = self.database.pool().begin().await.map_err(PortError::new)?;
-        // The lock makes simultaneous messages in the same case wait, so that they get different numbers.
+        // The lock makes simultaneous messages in the same case wait, so that they get different numbers and cannot
+        // pass the limit together.
         let Some(case) = sqlx::query!(
-            "SELECT id, encrypted_key
+            "SELECT id, received_on, encrypted_key
              FROM cases JOIN case_keys ON case_id = id
              WHERE receipt_code_hash = $1
              FOR UPDATE OF cases",
@@ -144,23 +146,29 @@ impl ReporterCases for EncryptedCaseStore {
         .await
         .map_err(PortError::new)?
         else {
-            return Ok(false);
+            return Ok(AddedMessage::CaseNotFound);
         };
-        let number = sqlx::query_scalar!(
-            r#"SELECT COALESCE(MAX(number), 0) + 1 AS "number!" FROM messages WHERE case_id = $1"#,
+        let existing = sqlx::query!(
+            r#"SELECT COALESCE(MAX(number), 0) AS "last!", COUNT(*) FILTER (WHERE author = 'reporter') AS "from_reporter!"
+             FROM messages WHERE case_id = $1"#,
             case.id,
         )
         .fetch_one(&mut *transaction)
         .await
         .map_err(PortError::new)?;
+        if message.author == Author::Reporter && existing.from_reporter >= MAX_REPORTER_MESSAGES {
+            return Ok(AddedMessage::CaseFull);
+        }
+        let number = existing.last + 1;
 
         let field = Field::Message {
             author: message.author,
             number,
+            sent_on: message.sent_on,
         };
         let body = self
             .master_key
-            .open_case_key(case.id, code, &case.encrypted_key)
+            .open_case_key(case.id, code, case.received_on, &case.encrypted_key)
             .and_then(|key| key.encrypt(field, message.text.as_str()))
             .map_err(PortError::new)?;
         sqlx::query!(
@@ -175,7 +183,7 @@ impl ReporterCases for EncryptedCaseStore {
         .await
         .map_err(PortError::new)?;
         transaction.commit().await.map_err(PortError::new)?;
-        Ok(true)
+        Ok(AddedMessage::Added)
     }
 }
 

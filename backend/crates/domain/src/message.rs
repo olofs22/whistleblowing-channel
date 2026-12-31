@@ -7,6 +7,8 @@ use thiserror::Error;
 use crate::text::{TooLong, normalize};
 
 pub const MAX_MESSAGE: usize = 5_000;
+/// Most messages that a reporter can send in one case. Case handlers have no limit, so that they can always answer.
+pub const MAX_REPORTER_MESSAGES: i64 = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Author {

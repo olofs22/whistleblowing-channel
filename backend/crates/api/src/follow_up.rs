@@ -89,6 +89,7 @@ impl From<FollowUpError> for Problem {
     fn from(error: FollowUpError) -> Self {
         match error {
             FollowUpError::CaseNotFound => Self::case_not_found(),
+            FollowUpError::CaseFull => Self::case_full(),
             FollowUpError::Port(error) => {
                 tracing::error!(%error, "a case could not be read or changed");
                 Self::service_unavailable()
@@ -136,6 +137,7 @@ where
         (status = 204),
         (status = 400, body = Problem, content_type = "application/problem+json"),
         (status = 404, body = Problem, content_type = "application/problem+json"),
+        (status = 409, body = Problem, content_type = "application/problem+json"),
         (status = 413, body = Problem, content_type = "application/problem+json"),
         (status = 422, body = Problem, content_type = "application/problem+json"),
         (status = 503, body = Problem, content_type = "application/problem+json")
