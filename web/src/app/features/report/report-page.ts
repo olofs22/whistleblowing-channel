@@ -124,7 +124,7 @@ type Step = (typeof STEPS)[number];
             }
           }
           @if (submitError(); as message) {
-            <p role="alert" class="mt-4 rounded-lg bg-danger-100 p-4 text-danger-800">
+            <p role="alert" class="mt-4 rounded-2xl bg-danger-100 p-4 text-danger-800">
               {{ message }}
             </p>
           }

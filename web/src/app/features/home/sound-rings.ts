@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Whistle } from '../../shared/ui/whistle';
 
 /**
- * Decoration: rings of sound that spread from the edge of the start page, like layers of paper.
+ * Decoration: rings of sound that spread from a whistle on the start page, like layers of paper.
  * They are lighter than the surface, so that text on top of them stays easy to read.
  */
 @Component({
   selector: 'app-sound-rings',
+  imports: [Whistle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'pointer-events-none absolute overflow-hidden', 'aria-hidden': 'true' },
   template: `
@@ -17,6 +19,10 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         <div class="animate-ring size-full rounded-full bg-white/20 shadow-paper"></div>
       </div>
     }
+    <!-- Smaller screens have no room beside the text. The start page shows a small whistle there. -->
+    <ui-whistle
+      class="absolute top-1/3 left-[88%] hidden w-36 -translate-1/2 -rotate-6 lg:block xl:w-52"
+    />
   `,
 })
 export class SoundRings {

@@ -12,6 +12,8 @@
   --color-ink: #0b2a36;
   /* Less important text, on white or brand-100. */
   --color-ink-soft: #4a6572;
+  /* Decoration only, such as the ball in the whistle. Never carries meaning. */
+  --color-sun-300: #ffd23f;
   --color-warning-100: oklch(0.95 0.06 85);
   --color-warning-800: oklch(0.42 0.09 70);
   --color-danger-100: oklch(0.94 0.04 25);
@@ -23,7 +25,6 @@
 
   /* Shadows have the tint of the brand color. Paper lies on a surface, lifted elements float above it. */
   --shadow-paper: 0 0 2rem rgb(0 97 125 / 0.16);
-  --shadow-below: 0 1.5rem 1.5rem -1.5rem rgb(0 97 125 / 0.3);
   --shadow-lifted: 0 1px 2px rgb(0 70 92 / 0.18), 0 1rem 2.5rem -0.75rem rgb(0 70 92 / 0.4);
   --shadow-button: 0 0.25rem 0.75rem -0.25rem rgb(11 42 54 / 0.5);
 
@@ -31,6 +32,7 @@
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-ring: ring 1.4s var(--ease-settle) var(--delay, 0ms) backwards;
   --animate-rise: rise 0.7s var(--ease-settle) var(--delay, 0ms) backwards;
+  --animate-whistle: whistle 0.9s ease-in-out 0.2s;
   --animate-step: step 0.4s var(--ease-settle) backwards;
   --animate-arrive: arrive 0.5s var(--ease-settle) backwards;
 
@@ -44,6 +46,16 @@
     from {
       opacity: 0;
       transform: translateY(1rem);
+    }
+  }
+  @keyframes whistle {
+    20%,
+    60% {
+      transform: rotate(-7deg);
+    }
+    40%,
+    80% {
+      transform: rotate(5deg);
     }
   }
   /* Comes from the side that the reporter is moving towards. */
