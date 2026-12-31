@@ -28,7 +28,7 @@ import { SoundRings } from './sound-rings';
         </p>
         <section
           aria-labelledby="demo-title"
-          class="mt-8 -rotate-1 animate-rise rounded-3xl border-2 border-warning-800 bg-warning-100 p-5 shadow-lifted sm:px-7 [--delay:160ms]"
+          class="mt-8 rounded-3xl border-2 border-warning-800 bg-warning-100 p-5 shadow-lifted sm:px-7"
         >
           <h2 id="demo-title" class="font-bold text-warning-800" i18n="@@home.demoTitle">
             This is a demonstration

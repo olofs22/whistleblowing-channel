@@ -38,8 +38,9 @@ The fonts are served from our own origin, never from a font service ([ADR 0009](
 - Shadows are tinted like the brand color, not gray. Use the shadow tokens.
 - Motion runs once, when something appears or the user moves on. Nothing loops.
 - With `prefers-reduced-motion`, nothing moves and everything still works.
-- Shapes are soft and a little playful: pill buttons, message bubbles, a receipt code on a ticket. Warnings, errors and
-  texts stay plain and serious.
+- Use playful shapes for buttons, message bubbles and decorative illustrations.
+- Keep important information upright, easy to read and immediately visible. Give warnings, errors and privacy
+  notices clear visual emphasis. Avoid tilts and entrance animations on these notices.
 - Decoration, such as the whistle and its rings on the start page, is hidden from screen readers.
 
 ## Components
