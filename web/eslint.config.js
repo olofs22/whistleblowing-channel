@@ -47,6 +47,7 @@ module.exports = defineConfig([
           ignoreAttributes: [
             'aria-labelledby',
             'aria-describedby',
+            'autocapitalize',
             'd',
             'data-testid',
             'fieldId',

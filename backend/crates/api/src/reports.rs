@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use application::submit_report::{CaseStore, Clock, ReceiptCodes, SubmitReport};
+use application::{
+    ports::{Clock, ReceiptCodes},
+    submit_report::{CaseStore, SubmitReport},
+};
 use axum::{
     Json,
     extract::{State, rejection::JsonRejection},
@@ -62,11 +65,7 @@ where
     R: ReceiptCodes + 'static,
     C: Clock + 'static,
 {
-    // The rejection may quote the request, so it is neither logged nor returned.
-    let Json(request) = request.map_err(|rejection| match rejection.status() {
-        StatusCode::PAYLOAD_TOO_LARGE => Problem::payload_too_large(),
-        _ => Problem::invalid_request(),
-    })?;
+    let Json(request) = request?;
     let report = Report::new(
         &request.what_happened,
         request.where_and_when.as_deref(),

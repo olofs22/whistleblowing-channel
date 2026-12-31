@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 
-/** A multi-line text with a label, and optionally a hint and an error message. */
+/** A text with a label, and optionally a hint and an error message. */
 @Component({
   selector: 'ui-text-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -15,18 +15,34 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
       </p>
     }
     <!-- No spell checking: some browsers send the text to an online service. -->
-    <textarea
-      class="mt-2 block w-full rounded-md border border-neutral-800 p-2"
-      autocomplete="off"
-      spellcheck="false"
-      [id]="fieldId()"
-      [rows]="rows()"
-      [value]="value()"
-      [attr.aria-invalid]="error() ? true : null"
-      [attr.aria-describedby]="describedBy()"
-      (input)="value.set(field.value)"
-      #field
-    ></textarea>
+    @if (singleLine()) {
+      <input
+        #field
+        type="text"
+        class="mt-2 block w-full rounded-md border border-neutral-800 p-2"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        [id]="fieldId()"
+        [value]="value()"
+        [attr.aria-invalid]="error() ? true : null"
+        [attr.aria-describedby]="describedBy()"
+        (input)="value.set(field.value)"
+      />
+    } @else {
+      <textarea
+        #field
+        class="mt-2 block w-full rounded-md border border-neutral-800 p-2"
+        autocomplete="off"
+        spellcheck="false"
+        [id]="fieldId()"
+        [rows]="rows()"
+        [value]="value()"
+        [attr.aria-invalid]="error() ? true : null"
+        [attr.aria-describedby]="describedBy()"
+        (input)="value.set(field.value)"
+      ></textarea>
+    }
   `,
 })
 export class TextField {
@@ -34,6 +50,8 @@ export class TextField {
   readonly label = input.required<string>();
   readonly hint = input<string>();
   readonly error = input<string>();
+  readonly singleLine = input(false);
+  /** Only for texts with several lines. */
   readonly rows = input(4);
   readonly value = model.required<string>();
 

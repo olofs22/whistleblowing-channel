@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { unsavedWorkGuard } from './features/report/unsaved-work.guard';
+import { unsavedWorkGuard } from './core/unsaved-work.guard';
 
 export const routes: Routes = [
   {
@@ -13,6 +13,12 @@ export const routes: Routes = [
     title: $localize`:@@report.pageTitle:Submit a report – Whistleblowing channel`,
     canDeactivate: [unsavedWorkGuard],
     loadComponent: () => import('./features/report/report-page').then((m) => m.ReportPage),
+  },
+  {
+    path: 'follow-up',
+    title: $localize`:@@followUp.pageTitle:Follow your case – Whistleblowing channel`,
+    canDeactivate: [unsavedWorkGuard],
+    loadComponent: () => import('./features/follow-up/follow-up-page').then((m) => m.FollowUpPage),
   },
   {
     path: '**',

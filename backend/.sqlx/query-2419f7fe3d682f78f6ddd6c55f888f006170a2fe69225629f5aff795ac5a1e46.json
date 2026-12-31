@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, received_on, encrypted_key\n             FROM cases JOIN case_keys ON case_id = id\n             WHERE receipt_code_hash = $1\n             FOR UPDATE OF cases",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "cases",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "received_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "cases",
+            "name": "received_on"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "encrypted_key",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "case_keys",
+            "name": "encrypted_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2419f7fe3d682f78f6ddd6c55f888f006170a2fe69225629f5aff795ac5a1e46"
+}

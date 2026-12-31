@@ -15,8 +15,8 @@ import { ServiceStatus } from './service-status';
     >
       <h2 id="demo-title" class="font-semibold" i18n="@@home.demoTitle">This is a demonstration</h2>
       <p class="mt-1" i18n="@@home.demoDescription">
-        Do not enter real information. The service has had no legal or security review and must not
-        be used for real cases.
+        Do not enter real information. No one reads or answers the reports. The service has had no
+        legal or security review and must not be used for real cases.
       </p>
     </section>
     <p class="mt-6 text-lg" i18n="@@home.intro">
@@ -31,7 +31,12 @@ import { ServiceStatus } from './service-status';
     <p class="mt-2" i18n="@@home.language">
       Choose a language first. If you switch later, the text you have written is lost.
     </p>
-    <a uiButton class="mt-6" routerLink="/report" i18n="@@home.start">Start a report</a>
+    <div class="mt-6 flex flex-wrap gap-4">
+      <a uiButton routerLink="/report" i18n="@@home.start">Start a report</a>
+      <a uiButton variant="secondary" routerLink="/follow-up" i18n="@@home.followUp"
+        >Follow your case</a
+      >
+    </div>
     <app-service-status class="mt-6 block" />
   `,
 })

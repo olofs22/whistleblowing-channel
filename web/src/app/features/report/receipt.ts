@@ -17,8 +17,8 @@ import { Button } from '../../shared/ui/button';
       Save this code now. It is shown only once and cannot be recovered.
     </p>
     <p class="mt-2" i18n="@@receipt.usage">
-      The code is the only way back to your case. Anyone who has it can read the case, so keep it
-      private. In this demonstration you cannot follow the case yet.
+      The code is the only way back to your case. Anyone who has it can read the messages in the
+      case, so keep it private.
     </p>
     <label class="mt-6 flex items-center gap-3 py-1">
       <input
