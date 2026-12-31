@@ -62,7 +62,8 @@ to it can delete the last messages of a case without a trace until there is an a
 The Whistleblower Act has a duty of confidentiality about identities (R13), and only designated people may have access (R9).
 - **Built:** encryption, and a name is optional.
 - **Backend only:** reading a report requires an active handler session and assignment to that case. Administrators cannot read reports through this path.
-- **Planned:** passkey sign-in and the case handler interface
+- **Built:** passkey enrollment and sign-in for invited case handlers.
+- **Planned:** the case handler dashboard
   ([ADR 0006](docs/adr/0006-case-handler-authentication.md)), and a log of who did what
   ([ADR 0008](docs/adr/0008-audit-log.md)).
 
@@ -83,8 +84,8 @@ An employer that ran the service would be the controller, and would need its own
 
 ## Status
 A reporter can submit a report, open the case with the receipt code, see the deadlines and send messages.
-Nobody can read or answer them yet. Still missing:
-- A sign-in page and a case handler interface for reading reports and answering messages (milestone 4).
+Invited case handlers can create a passkey, sign in and sign out. Still missing:
+- A case handler interface for reading reports and answering messages (milestone 4).
 - Attachments.
 
 ## Documentation
@@ -114,6 +115,27 @@ reach the database.
 
 Stop with `docker compose down`. The database keeps the password it was first started with. To change it, run
 `docker compose down --volumes`, which also deletes all data, and start again.
+
+### Try staff sign-in locally
+
+Use demo accounts only. With Compose running, generate a random 64-character hexadecimal string
+in a password manager and keep it for the next two steps.
+
+1. Run `node scripts/invite-handler.mjs` from the repository root. Paste the string at the hidden
+   prompt. The command creates a handler without case assignments and displays the account ID.
+2. Within ten minutes, open [English](http://localhost:8080/en/staff) or
+   [Swedish](http://localhost:8080/sv/staff). Enter the ID, select **Create my first passkey**
+   and paste the same string into the invitation field. Follow the browser prompt.
+3. Keep the account ID for later sign-ins. Discard the used invitation. Sign out before leaving.
+
+Use `localhost` for staff sign-in. The default `STAFF_ORIGIN` is `http://localhost:8080`.
+For another host, set the exact HTTPS origin without a trailing slash before enrolling.
+Changing the relying party domain affects which passkeys the browser offers.
+The demo supports one passkey per account. There is no password fallback or recovery UI.
+
+The Chromium passkey test inserts a temporary handler into a **disposable local Compose database**.
+Set `PASSKEY_TEST_DB` to that database container ID to include it in `npm run e2e`.
+CI sets it automatically. The test uses a virtual authenticator.
 
 ## Checks
 Every pull request runs these checks in GitHub Actions ([ci.yml](.github/workflows/ci.yml)):
