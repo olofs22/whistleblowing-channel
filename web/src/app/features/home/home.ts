@@ -26,9 +26,11 @@ import { SoundRings } from './sound-rings';
         </p>
         <section
           aria-labelledby="demo-title"
-          class="mt-8 animate-rise rounded-lg bg-white p-5 shadow-lifted [--delay:160ms]"
+          class="mt-8 animate-rise rounded-lg border-2 border-warning-800 bg-warning-100 p-5 shadow-lifted [--delay:160ms]"
         >
-          <h2 id="demo-title" class="font-bold" i18n="@@home.demoTitle">This is a demonstration</h2>
+          <h2 id="demo-title" class="font-bold text-warning-800" i18n="@@home.demoTitle">
+            This is a demonstration
+          </h2>
           <p class="mt-1 text-base" i18n="@@home.demoDescription">
             Do not enter real information. No one reads or answers the reports. The service has had
             no legal or security review and must not be used for real cases.
