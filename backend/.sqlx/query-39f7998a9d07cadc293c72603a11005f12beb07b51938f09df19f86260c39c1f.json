@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.credential, p.revision FROM staff_passkeys p\n                 JOIN staff_accounts a ON p.account_id = a.id\n                 WHERE a.id = $1 AND a.enabled AND a.role = 'handler'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "credential",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "staff_passkeys",
+            "name": "credential"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "revision",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "staff_passkeys",
+            "name": "revision"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "39f7998a9d07cadc293c72603a11005f12beb07b51938f09df19f86260c39c1f"
+}

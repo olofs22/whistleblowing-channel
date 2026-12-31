@@ -8,6 +8,7 @@ export type { Problem } from './models/problem';
 export type { ReporterCase } from './models/reporter-case';
 export type { SendMessageRequest } from './models/send-message-request';
 export type { ServiceState } from './models/service-state';
+export type { Start } from './models/start';
 export type { SubmitReportRequest } from './models/submit-report-request';
 export type { SubmittedReport } from './models/submitted-report';
 export type { ViewCaseRequest } from './models/view-case-request';

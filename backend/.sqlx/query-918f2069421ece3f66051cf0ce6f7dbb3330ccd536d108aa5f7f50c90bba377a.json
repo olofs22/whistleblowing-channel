@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO staff_passkeys (account_id, credential_id, credential, revision)\n                          VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING account_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "account_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "staff_passkeys",
+            "name": "account_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "918f2069421ece3f66051cf0ce6f7dbb3330ccd536d108aa5f7f50c90bba377a"
+}

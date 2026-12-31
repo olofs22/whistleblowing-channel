@@ -87,7 +87,7 @@ impl Problem {
         )
     }
 
-    fn new(status: StatusCode, code: &'static str, title: &'static str) -> Self {
+    pub(crate) fn new(status: StatusCode, code: &'static str, title: &'static str) -> Self {
         Self {
             status: status.as_u16(),
             code,

@@ -46,11 +46,18 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let codes = HmacReceiptCodes::new(config.receipt_code_key);
     let submit_report = SubmitReport::new(cases.clone(), codes.clone(), SystemClock);
     let follow_up = FollowUp::new(cases, codes, SystemClock);
+    let origin = match env::var("STAFF_ORIGIN") {
+        Ok(origin) => origin,
+        Err(env::VarError::NotPresent) => "http://localhost:8080".to_owned(),
+        Err(error) => return Err(error.into()),
+    };
+    let auth = infrastructure::passkeys::Passkeys::new(database.clone(), origin)?;
     let app = router(
         Arc::new(database),
         Arc::new(submit_report),
         Arc::new(follow_up),
-    );
+    )
+    .merge(api::staff::routes(auth));
     let listener = TcpListener::bind(config.bind_address).await?;
     tracing::info!(address = %listener.local_addr()?, "listening");
 
