@@ -13,11 +13,11 @@ export interface LanguageLink {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav aria-label="Language" i18n-aria-label="@@languageSwitcher.label">
-      <ul class="flex gap-4">
+      <ul class="flex gap-4 text-base">
         @for (link of links(); track link.locale) {
           <li>
             <a
-              class="inline-block py-1 capitalize underline-offset-4 aria-[current=true]:font-semibold not-aria-[current=true]:underline"
+              class="inline-block py-1 capitalize underline-offset-4 aria-[current=true]:font-bold not-aria-[current=true]:underline"
               [href]="link.href"
               [attr.lang]="link.locale"
               [attr.hreflang]="link.locale"

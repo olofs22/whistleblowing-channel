@@ -3,7 +3,7 @@
 Reporters may be worried. The interface should be calm, clear and honest.
 
 ## Principles
-1. One thing per step: what happened, where and when, attachments, review, receipt code.
+1. One thing per step: what happened, where and when, name, review, receipt code. Attachments are planned.
 2. Plain language. Explain what happens next.
 3. Collect only what is needed. Giving a name is optional and never preselected.
 4. Do not promise more than the system delivers. Never write "completely anonymous".
@@ -11,27 +11,47 @@ Reporters may be worried. The interface should be calm, clear and honest.
 6. Layouts must handle longer translations. No fixed widths on buttons or labels.
 
 ## Tokens
+[web/src/styles.css](../../web/src/styles.css) is the source for all tokens, including shadows and motion. The colors are:
 
-```css
-@import "tailwindcss";
+| Token | Value | Use |
+|-------|-------|-----|
+| `brand-400` | `#55DDFF` | Surfaces only |
+| `brand-100` | `#E0F8FF` | Light surfaces |
+| `brand-700` | `#00617D` | Links, on white or `brand-100` |
+| `ink` | `#0B2A36` | Text and buttons, on every light surface |
+| `ink-soft` | `#4A6572` | Less important text, on white or `brand-100` |
+| `warning-100`, `warning-800` | see the file | Warnings: surface and text |
+| `danger-100`, `danger-800` | see the file | Errors: surface and text |
 
-@theme {
-  --color-brand-600: oklch(0.45 0.12 255);
-  --color-brand-700: oklch(0.38 0.11 255);
-  --color-neutral-100: oklch(0.96 0.005 255);
-  --color-neutral-800: oklch(0.28 0.01 255);
-  --color-warning-100: oklch(0.95 0.06 85);
-  --color-warning-800: oklch(0.42 0.09 70);
-  --color-danger-100: oklch(0.94 0.04 25);
-  --color-danger-800: oklch(0.42 0.15 27);
-}
-```
+- White on `brand-400` has a contrast of only 1.6:1, and `brand-700` on it 4.4:1. Text on `brand-400` is always `ink` (9.4:1).
+- Lines and icons that carry meaning never use `brand-400` alone.
 
 Components use tokens, not one-off hex values. Repeated class lists become a component, not `@apply`.
 
-## Components in version 1
-`ui-button`, `ui-field` (label, hint, error), `ui-stepper`, `ui-card`, `ui-deadline-badge`,
-`ui-timeline`, `ui-dialog`, `ui-empty-state`, `ui-alert`, `ui-language-switcher`.
+## Fonts
+Atkinson Hyperlegible Next for text and Atkinson Hyperlegible Mono for receipt codes (license OFL-1.1). They are drawn to
+keep similar characters apart, which matters when someone writes down a receipt code.
+The fonts are served from our own origin, never from a font service ([ADR 0009](../adr/0009-angular-tailwind.md)).
+
+## Depth and motion
+- Shadows are tinted like the brand color, not gray. Use the shadow tokens.
+- Motion runs once, when something appears or the user moves on. Nothing loops.
+- With `prefers-reduced-motion`, nothing moves and everything still works.
+- Decoration, such as the rings on the start page, is hidden from screen readers.
+
+## Components
+Built, in `web/src/app/shared/ui`:
+
+| Component | Purpose |
+|-----------|---------|
+| `uiButton` | Look of buttons, and of links that start something |
+| `ui-text-field` | Text with label, hint and error, on one or several lines |
+| `ui-language-switcher` | Links to the same page in the other languages |
+| `ui-page` | The readable column that holds a page's content |
+| `h1[uiTitle]` | Main heading, which can receive focus |
+| `ui-progress` | Colored bar for progress. The step must also be given as text |
+
+Planned: card, deadline badge, timeline, dialog, empty state and alert.
 
 ## Accessibility (target: WCAG 2.2 AA)
 - Everything works by keyboard and has visible focus.

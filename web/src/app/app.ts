@@ -8,7 +8,7 @@ import { SiteHeader } from './core/site-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-site-header />
-    <main class="mx-auto max-w-3xl px-4 py-8">
+    <main>
       <router-outlet />
     </main>
   `,

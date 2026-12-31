@@ -28,7 +28,7 @@ assignees: ""
 - [ ] 
 
 ## Environment (bugs)
-<!-- OS, browser, .NET version, branch or commit -->
+<!-- OS, browser, Docker version, branch or commit -->
 
 ## Additional context
 <!-- Screenshots, logs, links, related issues -->

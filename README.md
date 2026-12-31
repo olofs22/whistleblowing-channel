@@ -166,9 +166,9 @@ remove the package, and replace every key it could have read.
 encryption found a weakness that every check had passed. It was fixed before the merge.
 
 ## Milestones
-1. Foundation: workspace, Angular with English and Swedish builds, Docker Compose, CI.
-2. Submit a report and receive a receipt code, with encryption.
-3. Follow-up with the code, and messages.
+1. Foundation: workspace, Angular with English and Swedish builds, Docker Compose, CI. **Done.**
+2. Submit a report and receive a receipt code, with encryption. **Done.**
+3. Follow-up with the code, and messages. **Done for the reporter.** Case handlers answer in milestone 4.
 4. Case handler view, deadlines, passkeys.
 5. Audit log, retention, DPIA template, accessibility review.
 

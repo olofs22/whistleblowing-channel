@@ -7,32 +7,39 @@ import { ReporterCase } from '../../api/models';
   imports: [DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <dl class="mt-6 grid gap-4">
-      <div>
-        <dt class="font-semibold" i18n="@@case.received">We received your report</dt>
+    <dl class="mt-8">
+      <div [class]="milestone + ' before:bg-ink'">
+        <dt class="font-bold" i18n="@@case.received">We received your report</dt>
         <dd>{{ case().receivedOn | date: 'longDate' }}</dd>
       </div>
-      <div>
-        <dt class="font-semibold" i18n="@@case.acknowledgementDue">
+      <div [class]="milestone + ' before:bg-white'">
+        <dt class="font-bold" i18n="@@case.acknowledgementDue">
           Last day for us to confirm that we have received it
         </dt>
         <dd>{{ case().acknowledgementDue | date: 'longDate' }}</dd>
       </div>
-      <div>
-        <dt class="font-semibold" i18n="@@case.feedbackDue">
+      <div [class]="milestone + ' before:bg-white'">
+        <dt class="font-bold" i18n="@@case.feedbackDue">
           Last day for us to tell you what we have done
         </dt>
         <dd>{{ case().feedbackDue | date: 'longDate' }}</dd>
       </div>
     </dl>
 
-    <h2 class="mt-8 text-xl font-semibold" i18n="@@case.messages">Messages</h2>
+    <h2 class="mt-10 text-2xl font-bold tracking-tight" i18n="@@case.messages">Messages</h2>
     @if (case().messages.length) {
       <ol class="mt-4 grid gap-4">
         @for (message of case().messages; track $index) {
-          <li class="rounded-lg bg-neutral-100 p-4">
-            <p>
-              <span class="font-semibold">
+          <li
+            class="animate-arrive rounded-lg border p-4 shadow-button"
+            [class]="
+              message.author === 'reporter'
+                ? 'ml-6 border-brand-100 bg-brand-100 sm:ml-16'
+                : 'mr-6 border-ink-soft sm:mr-16'
+            "
+          >
+            <p class="text-base">
+              <span class="font-bold">
                 @if (message.author === 'reporter') {
                   <ng-container i18n="Sender of a message|@@case.fromYou">You</ng-container>
                 } @else {
@@ -53,5 +60,9 @@ import { ReporterCase } from '../../api/models';
   `,
 })
 export class CaseView {
+  /** A point on a line through the dates. Filled when it has happened. */
+  protected readonly milestone =
+    'relative border-l-4 border-brand-400 pb-6 pl-6 last:pb-0 before:absolute before:top-1.5 before:-left-2.5 before:size-4 before:rounded-full before:border-2 before:border-ink';
+
   readonly case = input.required<ReporterCase>();
 }

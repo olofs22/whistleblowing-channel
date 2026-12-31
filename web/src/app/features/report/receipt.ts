@@ -9,11 +9,11 @@ import { Button } from '../../shared/ui/button';
   template: `
     <p class="mt-4" i18n="@@receipt.sent">Your report has been sent.</p>
     <p
-      class="mt-6 rounded-lg bg-neutral-100 p-4 text-center font-mono text-2xl font-semibold wrap-break-word"
+      class="mt-6 animate-arrive rounded-lg bg-brand-400 shadow-lifted px-5 py-10 text-center font-mono text-2xl leading-relaxed font-bold wrap-break-word sm:text-3xl"
     >
       <span data-testid="receipt-code">{{ groupedCode() }}</span>
     </p>
-    <p class="mt-4 font-semibold" i18n="@@receipt.warning">
+    <p class="mt-6 font-bold" i18n="@@receipt.warning">
       Save this code now. It is shown only once and cannot be recovered.
     </p>
     <p class="mt-2" i18n="@@receipt.usage">
@@ -24,12 +24,12 @@ import { Button } from '../../shared/ui/button';
       <input
         #saved
         type="checkbox"
-        class="size-6 shrink-0"
+        class="size-6 shrink-0 accent-ink"
         (change)="codeSaved.emit(saved.checked)"
       />
       <span i18n="@@receipt.saved">I have saved the code</span>
     </label>
-    <a uiButton class="mt-6" routerLink="/" i18n="@@receipt.done">Go to the start page</a>
+    <a uiButton class="mt-8" routerLink="/" i18n="@@receipt.done">Go to the start page</a>
   `,
 })
 export class Receipt {
