@@ -63,6 +63,14 @@ impl Problem {
         Self::new(StatusCode::NOT_FOUND, "case_not_found", "Case not found")
     }
 
+    pub fn case_full() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "case_full",
+            "The case cannot hold more messages from the reporter",
+        )
+    }
+
     pub fn message_empty() -> Self {
         Self::new(
             StatusCode::UNPROCESSABLE_ENTITY,

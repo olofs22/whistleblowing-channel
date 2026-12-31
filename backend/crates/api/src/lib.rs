@@ -78,7 +78,7 @@ mod tests {
     use std::sync::Mutex;
 
     use application::{
-        follow_up::{Message, StoredCase},
+        follow_up::{AddedMessage, Message, StoredCase},
         ports::{PortError, ReceiptCodeHash},
         submit_report::NewCase,
     };
@@ -109,6 +109,7 @@ mod tests {
         cases: Arc<Mutex<Vec<NewCase>>>,
         messages: Arc<Mutex<Vec<Message>>>,
         broken: bool,
+        full: bool,
     }
 
     impl CaseStore for FakeStore {
@@ -136,12 +137,15 @@ mod tests {
             &self,
             code: ReceiptCodeHash,
             message: Message,
-        ) -> Result<bool, PortError> {
-            let found = code.0[0] == b'1';
-            if found {
-                self.messages.lock().unwrap().push(message);
+        ) -> Result<AddedMessage, PortError> {
+            if code.0[0] != b'1' {
+                return Ok(AddedMessage::CaseNotFound);
             }
-            Ok(found)
+            if self.full {
+                return Ok(AddedMessage::CaseFull);
+            }
+            self.messages.lock().unwrap().push(message);
+            Ok(AddedMessage::Added)
         }
     }
 
@@ -387,6 +391,18 @@ mod tests {
             assert!(!problem.to_string().contains("secret"));
             assert!(store.messages.lock().unwrap().is_empty());
         }
+    }
+
+    #[tokio::test]
+    async fn a_full_case_has_its_own_error() {
+        let store = FakeStore {
+            full: true,
+            ..FakeStore::default()
+        };
+        let message = json!({ "receiptCode": CODE, "text": "Hi" }).to_string();
+        let (status, _, body) = post_json(&store, "/api/follow-up/messages", message).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body["code"], "case_full");
     }
 
     #[tokio::test]
