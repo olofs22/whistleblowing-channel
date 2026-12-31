@@ -19,14 +19,15 @@ We need a procedure for lost devices. The demo needs a separate developer login 
 
 ## Implementation status
 
-The staff endpoints support enrollment, sign-in, session checks and logout. Report access is still
-internal. The session lookup, account status and assignment come from one database
+The staff endpoints support enrollment, sign-in, session checks, logout, assigned cases, report details
+and replies. Case IDs travel in request bodies. The session lookup, account status and assignment come from one database
 snapshot. The application checks the role, account and case before opening the encrypted report.
 An expired session, a missing assignment and an unknown case all give the same empty result.
 
 Disabling an account or changing its role clears its sessions and assignments. Re-enabling the account
 does not restore them. Removing one assignment takes effect on the next read. An already authorized
-read can still finish. Disabling an account or changing its role also deletes its passkey and invitation.
+read can still finish. Replies lock the case and hold the session, account and assignment until the
+write commits. Disabling an account or changing its role also deletes its passkey and invitation.
 Deleting a passkey revokes its sessions.
 
 The demo uses one passkey per handler. The invitation expires after ten minutes. The browser receives

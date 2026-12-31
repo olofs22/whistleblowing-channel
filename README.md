@@ -61,10 +61,10 @@ to it can delete the last messages of a case without a trace until there is an a
 ### Confidentiality
 The Whistleblower Act has a duty of confidentiality about identities (R13), and only designated people may have access (R9).
 - **Built:** encryption, and a name is optional.
-- **Backend only:** reading a report requires an active handler session and assignment to that case. Administrators cannot read reports through this path.
-- **Built:** passkey enrollment and sign-in for invited case handlers.
-- **Planned:** the case handler dashboard
-  ([ADR 0006](docs/adr/0006-case-handler-authentication.md)), and a log of who did what
+- **Built:** invited handlers use passkeys. Reading or answering a report requires an active handler session
+  and assignment to that case. Administrators cannot read reports through this path
+  ([ADR 0006](docs/adr/0006-case-handler-authentication.md)).
+- **Planned:** a log of who did what
   ([ADR 0008](docs/adr/0008-audit-log.md)).
 
 The public sector follows the Public Access to Information and Secrecy Act instead, and is outside version 1.
@@ -84,8 +84,9 @@ An employer that ran the service would be the controller, and would need its own
 
 ## Status
 A reporter can submit a report, open the case with the receipt code, see the deadlines and send messages.
-Invited case handlers can create a passkey, sign in and sign out. Still missing:
-- A case handler interface for reading reports and answering messages (milestone 4).
+Invited case handlers can sign in, see their assigned cases and deadlines, read reports and send replies.
+Still missing:
+- Recording formal acknowledgements and feedback. A reply is a message and does not change either deadline.
 - Attachments.
 
 ## Documentation
@@ -134,8 +135,21 @@ Changing the relying party domain affects which passkeys the browser offers.
 The demo supports one passkey per account. There is no password fallback or recovery UI.
 
 The Chromium passkey test inserts a temporary handler into a **disposable local Compose database**.
-Set `PASSKEY_TEST_DB` to that database container ID to include it in `npm run e2e`.
-CI sets it automatically. The test uses a virtual authenticator.
+Set `PASSKEY_TEST_DB` to that database container ID and run `npx playwright test passkey.spec.ts`
+alone from `web/` with no other submissions in progress. CI runs this separately with a virtual authenticator.
+
+### Try the dashboard
+
+1. Submit a fictional report in a separate browser profile. Keep the receipt code with the reporter.
+2. From the project root, run `node scripts/assign-case.mjs` as the local Compose operator. It lists
+   unassigned case IDs and receipt dates. Choose a case ID and enter the invited handler's account ID.
+   The command grants access immediately. Use only a handler who can review that case independently.
+3. Refresh the staff page. Cases appear oldest first. Open the assigned case to read its report,
+   optional details and messages. Send a reply, then use the reporter's receipt code in the other
+   profile to check delivery. Refresh the case to see subsequent messages.
+
+The dashboard checks assignments while visible every 30 seconds and when returning to the tab.
+Every case read and reply checks access on the server. Sign out on shared devices.
 
 ## Checks
 Every pull request runs these checks in GitHub Actions ([ci.yml](.github/workflows/ci.yml)):
@@ -191,8 +205,8 @@ encryption found a weakness that every check had passed. It was fixed before the
 ## Milestones
 1. Foundation: workspace, Angular with English and Swedish builds, Docker Compose, CI. **Done.**
 2. Submit a report and receive a receipt code, with encryption. **Done.**
-3. Follow-up with the code, and messages. **Done for the reporter.** Case handlers answer in milestone 4.
-4. Case handler view, deadlines, passkeys.
+3. Follow-up with the code, and messages. **Done.**
+4. Case handler view, deadlines, passkeys. **In progress.** Formal acknowledgement and feedback tracking remain.
 5. Audit log, retention, DPIA template, accessibility review.
 
 ## How AI agents are used
