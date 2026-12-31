@@ -1,9 +1,11 @@
 use application::{
     follow_up::{AddedMessage, Message, ReporterCases, StoredCase},
+    handler::{CaseAccess, HandlerCase, HandlerCases, SessionHash},
     ports::{PortError, ReceiptCodeHash},
     submit_report::{CaseStore, NewCase},
 };
 use domain::message::{Author, MAX_REPORTER_MESSAGES, MessageText};
+use domain::report::Report;
 use uuid::Uuid;
 
 use crate::{
@@ -75,6 +77,75 @@ impl CaseStore for EncryptedCaseStore {
         .await
         .map_err(PortError::new)?;
         transaction.commit().await.map_err(PortError::new)
+    }
+}
+
+impl HandlerCases for EncryptedCaseStore {
+    async fn read_case(
+        &self,
+        session: &SessionHash,
+        case_id: Uuid,
+    ) -> Result<Option<HandlerCase>, PortError> {
+        let Some(row) = sqlx::query!(
+            r#"SELECT a.role, x.account_id AS assigned_to, a.id AS actor, x.case_id AS assigned_case,
+                      c.received_on, c.receipt_code_hash, k.encrypted_key,
+                      r.what_happened, r.where_and_when, r.reporter_identity
+               FROM staff_sessions s
+               JOIN staff_accounts a ON a.id = s.account_id
+               JOIN case_assignments x ON x.account_id = a.id
+               JOIN cases c ON c.id = x.case_id
+               JOIN case_keys k ON k.case_id = c.id
+               JOIN reports r ON r.case_id = c.id
+               WHERE s.token_hash = $1 AND s.expires_at > statement_timestamp()
+                 AND a.enabled AND c.id = $2"#,
+            session.0.as_slice(),
+            case_id,
+        )
+        .fetch_optional(self.database.pool())
+        .await
+        .map_err(PortError::new)?
+        else {
+            return Ok(None);
+        };
+
+        let access = CaseAccess {
+            is_handler: row.role == "handler",
+            actor: row.actor,
+            assigned_to: row.assigned_to,
+            assigned_case: row.assigned_case,
+        };
+        access.open(case_id, || {
+            let hash = row
+                .receipt_code_hash
+                .try_into()
+                .map_err(|_| PortError::new("invalid receipt code hash length"))?;
+            let key = self
+                .master_key
+                .open_case_key(
+                    case_id,
+                    ReceiptCodeHash(hash),
+                    row.received_on,
+                    &row.encrypted_key,
+                )
+                .map_err(PortError::new)?;
+            let optional = |field, data: Option<Vec<u8>>| {
+                data.map(|bytes| key.decrypt(field, &bytes))
+                    .transpose()
+                    .map_err(PortError::new)
+            };
+            let what = key
+                .decrypt(Field::WhatHappened, &row.what_happened)
+                .map_err(PortError::new)?;
+            let place = optional(Field::WhereAndWhen, row.where_and_when)?;
+            let identity = optional(Field::ReporterIdentity, row.reporter_identity)?;
+            let report = Report::new(
+                &what,
+                place.as_ref().map(|s| s.as_str()),
+                identity.as_ref().map(|s| s.as_str()),
+            )
+            .map_err(PortError::new)?;
+            Ok((row.received_on, report))
+        })
     }
 }
 

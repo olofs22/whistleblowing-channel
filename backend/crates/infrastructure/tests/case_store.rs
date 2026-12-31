@@ -5,6 +5,7 @@
 
 use application::{
     follow_up::{AddedMessage, Message, ReporterCases},
+    handler::{HandlerCases, SessionHash},
     ports::ReceiptCodeHash,
     submit_report::{CaseStore, NewCase},
 };
@@ -294,4 +295,124 @@ async fn a_receipt_code_cannot_be_moved_to_another_case(pool: PgPool) {
         .add_message(own, message(Author::Reporter, "Hi"))
         .await;
     assert!(sent.is_err());
+}
+
+async fn staff_session(pool: &PgPool, role: &str, hash: u8, id: Uuid) -> SessionHash {
+    let actor = Uuid::new_v4();
+    let session = SessionHash([hash; 32]);
+    sqlx::query("INSERT INTO staff_accounts (id, role) VALUES ($1, $2)")
+        .bind(actor)
+        .bind(role)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO staff_sessions VALUES ($1, $2, now() + interval '1 hour')")
+        .bind(session.0.as_slice())
+        .bind(actor)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO case_assignments (case_id, account_id) VALUES ($1, $2)")
+        .bind(id)
+        .bind(actor)
+        .execute(pool)
+        .await
+        .unwrap();
+    session
+}
+
+#[sqlx::test]
+async fn only_the_assigned_handler_can_open_a_report(pool: PgPool) {
+    let store = EncryptedCaseStore::new(Database::from(pool.clone()), master_key());
+    let report = Report::new("Bribes", Some("The warehouse"), Some("Kim")).unwrap();
+    store.create(case(1, report.clone())).await.unwrap();
+    let id = stored_report(&pool).await.0;
+    store
+        .create(case(2, Report::new("Other", None, None).unwrap()))
+        .await
+        .unwrap();
+    let other: Uuid = sqlx::query_scalar("SELECT id FROM cases WHERE id <> $1")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let handler = staff_session(&pool, "handler", 10, id).await;
+    let colleague = staff_session(&pool, "handler", 11, other).await;
+    let admin = staff_session(&pool, "administrator", 12, id).await;
+
+    let view = store.read_case(&handler, id).await.unwrap().unwrap();
+    assert!(view.report == report);
+    assert_eq!(view.acknowledgement_due.to_string(), "2027-01-17");
+    assert_eq!(view.feedback_due.to_string(), "2027-04-17");
+    let other_view = store.read_case(&colleague, other).await.unwrap().unwrap();
+    assert!(other_view.report.reporter_identity().is_none());
+    assert!(other_view.report.where_and_when().is_none());
+
+    for session in [&admin, &colleague, &SessionHash([0; 32])] {
+        assert!(store.read_case(session, id).await.unwrap().is_none());
+    }
+    assert!(
+        store
+            .read_case(&handler, Uuid::new_v4())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    sqlx::query("DELETE FROM case_assignments WHERE case_id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(store.read_case(&handler, id).await.unwrap().is_none());
+}
+
+#[sqlx::test]
+async fn expired_and_revoked_sessions_stop_working(pool: PgPool) {
+    let store = EncryptedCaseStore::new(Database::from(pool.clone()), master_key());
+    store
+        .create(case(1, Report::new("Bribes", None, None).unwrap()))
+        .await
+        .unwrap();
+    let id = stored_report(&pool).await.0;
+    let session = staff_session(&pool, "handler", 1, id).await;
+    sqlx::query("UPDATE staff_sessions SET expires_at = now()")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(store.read_case(&session, id).await.unwrap().is_none());
+
+    for change in [
+        "UPDATE staff_accounts SET enabled = false",
+        "UPDATE staff_accounts SET role = 'administrator'",
+    ] {
+        let session = staff_session(&pool, "handler", 2, id).await;
+        assert!(store.read_case(&session, id).await.unwrap().is_some());
+        sqlx::query(change).execute(&pool).await.unwrap();
+        sqlx::query("UPDATE staff_accounts SET role = 'handler', enabled = true")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(store.read_case(&session, id).await.unwrap().is_none());
+        let remaining: i64 = sqlx::query_scalar("SELECT count(*) FROM case_assignments")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(remaining, 0);
+    }
+}
+
+#[sqlx::test]
+async fn handler_read_rejects_a_changed_date_before_using_deadlines(pool: PgPool) {
+    let store = EncryptedCaseStore::new(Database::from(pool.clone()), master_key());
+    store
+        .create(case(1, Report::new("Bribes", None, None).unwrap()))
+        .await
+        .unwrap();
+    let id = stored_report(&pool).await.0;
+    let session = staff_session(&pool, "handler", 1, id).await;
+    sqlx::query("UPDATE cases SET received_on = received_on + 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(store.read_case(&session, id).await.is_err());
 }
