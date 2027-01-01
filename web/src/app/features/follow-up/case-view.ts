@@ -12,17 +12,29 @@ import { ReporterCase } from '../../api/models';
         <dt class="font-bold" i18n="@@case.received">We received your report</dt>
         <dd>{{ case().receivedOn | date: 'longDate' }}</dd>
       </div>
-      <div [class]="milestone + ' before:bg-white'">
-        <dt class="font-bold" i18n="@@case.acknowledgementDue">
-          Last day for us to confirm that we have received it
-        </dt>
-        <dd>{{ case().acknowledgementDue | date: 'longDate' }}</dd>
+      @let acknowledgement = case().deadlines.acknowledgement;
+      <div [class]="milestone + (acknowledgement.doneOn ? ' before:bg-ink' : ' before:bg-white')">
+        @if (acknowledgement.doneOn) {
+          <dt class="font-bold" i18n="@@case.acknowledged">
+            We confirmed that we have received it
+          </dt>
+        } @else {
+          <dt class="font-bold" i18n="@@case.acknowledgementDue">
+            Last day for us to confirm that we have received it
+          </dt>
+        }
+        <dd>{{ acknowledgement.doneOn ?? acknowledgement.due | date: 'longDate' }}</dd>
       </div>
-      <div [class]="milestone + ' before:bg-white'">
-        <dt class="font-bold" i18n="@@case.feedbackDue">
-          Last day for us to tell you what we have done
-        </dt>
-        <dd>{{ case().feedbackDue | date: 'longDate' }}</dd>
+      @let feedback = case().deadlines.feedback;
+      <div [class]="milestone + (feedback.doneOn ? ' before:bg-ink' : ' before:bg-white')">
+        @if (feedback.doneOn) {
+          <dt class="font-bold" i18n="@@case.feedbackGiven">We told you what we have done</dt>
+        } @else {
+          <dt class="font-bold" i18n="@@case.feedbackDue">
+            Last day for us to tell you what we have done
+          </dt>
+        }
+        <dd>{{ feedback.doneOn ?? feedback.due | date: 'longDate' }}</dd>
       </div>
     </dl>
 
@@ -50,6 +62,14 @@ import { ReporterCase } from '../../api/models';
               </span>
               {{ message.sentOn | date: 'longDate' }}
             </p>
+            @switch (message.kind) {
+              @case ('acknowledgement') {
+                <p class="font-bold" i18n="@@kind.acknowledgement">Confirmation of receipt</p>
+              }
+              @case ('feedback') {
+                <p class="font-bold" i18n="@@kind.feedback">Feedback</p>
+              }
+            }
             <p class="mt-1 wrap-break-word whitespace-pre-wrap">{{ message.text }}</p>
           </li>
         }

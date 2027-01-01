@@ -15,10 +15,87 @@ pub fn acknowledgement_due(received: NaiveDate) -> NaiveDate {
 
 /// Last day to give the reporter feedback (Ch. 5 § 8).
 ///
-/// Without an acknowledgement, the period starts when the acknowledgement was due.
+/// The period starts with the acknowledgement, but never later than the day it was due. A late or missing
+/// acknowledgement therefore gives no extra time (ADR 0012).
 pub fn feedback_due(received: NaiveDate, acknowledged: Option<NaiveDate>) -> NaiveDate {
-    let start = acknowledged.unwrap_or_else(|| acknowledgement_due(received));
-    start + FEEDBACK_PERIOD
+    let latest_start = acknowledgement_due(received);
+    acknowledged.map_or(latest_start, |day| day.min(latest_start)) + FEEDBACK_PERIOD
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeadlineStatus {
+    Open,
+    Met,
+    MetLate,
+    Overdue,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Deadline {
+    /// Last day.
+    pub due: NaiveDate,
+    pub done_on: Option<NaiveDate>,
+    pub status: DeadlineStatus,
+}
+
+impl Deadline {
+    fn new(due: NaiveDate, done_on: Option<NaiveDate>, today: NaiveDate) -> Self {
+        let in_time = done_on.unwrap_or(today) <= due;
+        let status = match (done_on, in_time) {
+            (None, true) => DeadlineStatus::Open,
+            (None, false) => DeadlineStatus::Overdue,
+            (Some(_), true) => DeadlineStatus::Met,
+            (Some(_), false) => DeadlineStatus::MetLate,
+        };
+        Self {
+            due,
+            done_on,
+            status,
+        }
+    }
+}
+
+/// What has happened in a case, as far as the deadlines are concerned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CaseDates {
+    pub received: NaiveDate,
+    pub acknowledged: Option<NaiveDate>,
+    /// The first time feedback was given.
+    pub feedback: Option<NaiveDate>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CaseDeadlines {
+    pub acknowledgement: Deadline,
+    pub feedback: Deadline,
+}
+
+impl CaseDates {
+    pub fn deadlines(&self, today: NaiveDate) -> CaseDeadlines {
+        CaseDeadlines {
+            acknowledgement: Deadline::new(
+                acknowledgement_due(self.received),
+                self.acknowledged,
+                today,
+            ),
+            feedback: Deadline::new(
+                feedback_due(self.received, self.acknowledged),
+                self.feedback,
+                today,
+            ),
+        }
+    }
+}
+
+impl CaseDeadlines {
+    /// The nearest deadline that has not been met, also when it has passed.
+    pub fn next_due(&self) -> Option<NaiveDate> {
+        [self.acknowledgement, self.feedback]
+            .into_iter()
+            .filter(|deadline| deadline.done_on.is_none())
+            .map(|deadline| deadline.due)
+            .min()
+    }
 }
 
 /// Last day personal data in a closed case may be kept (Ch. 7 § 8, Ch. 8 § 4).
@@ -48,6 +125,43 @@ mod tests {
     #[test]
     fn feedback_period_starts_after_seven_days_without_acknowledgement() {
         assert_eq!(feedback_due(date("2027-01-10"), None), date("2027-04-17"));
+    }
+
+    #[test]
+    fn a_late_acknowledgement_gives_no_extra_time_for_feedback() {
+        let on_the_last_day = feedback_due(date("2027-01-10"), Some(date("2027-01-17")));
+        let late = feedback_due(date("2027-01-10"), Some(date("2027-02-20")));
+        assert_eq!(on_the_last_day, date("2027-04-17"));
+        assert_eq!(late, date("2027-04-17"));
+    }
+
+    #[test]
+    fn a_deadline_includes_its_last_day() {
+        let due = date("2027-01-17");
+        let status = |done: Option<&str>, today| Deadline::new(due, done.map(date), today).status;
+        let later = date("2027-03-01");
+        assert_eq!(status(None, due), DeadlineStatus::Open);
+        assert_eq!(status(None, date("2027-01-18")), DeadlineStatus::Overdue);
+        assert_eq!(status(Some("2027-01-17"), later), DeadlineStatus::Met);
+        assert_eq!(status(Some("2027-01-18"), later), DeadlineStatus::MetLate);
+    }
+
+    #[test]
+    fn the_next_deadline_is_the_nearest_one_that_is_not_met() {
+        let next = |acknowledged: Option<&str>, feedback: Option<&str>| {
+            CaseDates {
+                received: date("2027-01-10"),
+                acknowledged: acknowledged.map(date),
+                feedback: feedback.map(date),
+            }
+            .deadlines(date("2027-02-01"))
+            .next_due()
+        };
+        assert_eq!(next(None, None), Some(date("2027-01-17")));
+        assert_eq!(next(Some("2027-01-12"), None), Some(date("2027-04-12")));
+        // Feedback does not replace a missing acknowledgement.
+        assert_eq!(next(None, Some("2027-01-20")), Some(date("2027-01-17")));
+        assert_eq!(next(Some("2027-01-12"), Some("2027-01-20")), None);
     }
 
     #[test]

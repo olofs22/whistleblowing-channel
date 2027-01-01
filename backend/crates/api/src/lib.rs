@@ -92,7 +92,7 @@ mod tests {
     };
     use chrono::NaiveDate;
     use domain::{
-        message::{Author, MessageText},
+        message::{Author, MessageKind, MessageText},
         receipt_code::ReceiptCode,
     };
     use serde_json::{Value, json};
@@ -326,7 +326,8 @@ mod tests {
         let store = FakeStore::default();
         store.messages.lock().unwrap().push(Message {
             author: Author::CaseHandler,
-            sent_on: "2027-01-09".parse().unwrap(),
+            kind: MessageKind::Acknowledgement,
+            sent_on: FakeClock.today(),
             text: MessageText::new("Which warehouse?").unwrap(),
         });
         let message = json!({ "receiptCode": CODE, "text": " The old one " }).to_string();
@@ -340,11 +341,23 @@ mod tests {
             body,
             json!({
                 "receivedOn": "2027-01-10",
-                "acknowledgementDue": "2027-01-17",
-                "feedbackDue": "2027-04-17",
+                "deadlines": {
+                    "acknowledgement": { "due": "2027-01-17", "doneOn": "2027-01-10", "status": "met" },
+                    "feedback": { "due": "2027-04-10", "status": "open" },
+                },
                 "messages": [
-                    { "author": "case_handler", "sentOn": "2027-01-09", "text": "Which warehouse?" },
-                    { "author": "reporter", "sentOn": "2027-01-10", "text": "The old one" },
+                    {
+                        "author": "case_handler",
+                        "kind": "acknowledgement",
+                        "sentOn": "2027-01-10",
+                        "text": "Which warehouse?",
+                    },
+                    {
+                        "author": "reporter",
+                        "kind": "message",
+                        "sentOn": "2027-01-10",
+                        "text": "The old one",
+                    },
                 ],
             })
         );

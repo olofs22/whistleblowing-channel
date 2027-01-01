@@ -2,8 +2,8 @@ use std::future::Future;
 
 use chrono::NaiveDate;
 use domain::{
-    deadlines::{acknowledgement_due, feedback_due},
-    message::{Author, MessageText},
+    deadlines::{CaseDates, CaseDeadlines},
+    message::{Author, MessageKind, MessageText},
     receipt_code::ReceiptCode,
 };
 use thiserror::Error;
@@ -13,8 +13,25 @@ use crate::ports::{Clock, PortError, ReceiptCodeHash, ReceiptCodes};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Message {
     pub author: Author,
+    pub kind: MessageKind,
     pub sent_on: NaiveDate,
     pub text: MessageText,
+}
+
+/// Needs every message of the case, decrypted and oldest first. A missing acknowledgement would move the deadline for
+/// feedback, and could make late feedback look like it was in time (ADR 0012).
+pub fn case_dates(received: NaiveDate, messages: &[Message]) -> CaseDates {
+    let first = |kind| {
+        messages
+            .iter()
+            .find(|message| message.kind == kind)
+            .map(|message| message.sent_on)
+    };
+    CaseDates {
+        received,
+        acknowledged: first(MessageKind::Acknowledgement),
+        feedback: first(MessageKind::Feedback),
+    }
 }
 
 pub struct StoredCase {
@@ -29,6 +46,8 @@ pub enum AddedMessage {
     CaseNotFound,
     /// The reporter has sent as many messages as a case can hold.
     CaseFull,
+    /// The receipt of the report has already been acknowledged.
+    AlreadyAcknowledged,
 }
 
 /// What a reporter can do with a receipt code.
@@ -49,8 +68,7 @@ pub trait ReporterCases: Send + Sync {
 /// Leaves out the report itself, so that a stolen code does not reveal it.
 pub struct CaseView {
     pub received_on: NaiveDate,
-    pub acknowledgement_due: NaiveDate,
-    pub feedback_due: NaiveDate,
+    pub deadlines: CaseDeadlines,
     pub messages: Vec<Message>,
 }
 
@@ -88,9 +106,7 @@ impl<S: ReporterCases, R: ReceiptCodes, C: Clock> FollowUp<S, R, C> {
             .ok_or(FollowUpError::CaseNotFound)?;
         Ok(CaseView {
             received_on: case.received_on,
-            acknowledgement_due: acknowledgement_due(case.received_on),
-            // Acknowledgements arrive with the case handler view, so the latest possible date is shown.
-            feedback_due: feedback_due(case.received_on, None),
+            deadlines: case_dates(case.received_on, &case.messages).deadlines(self.clock.today()),
             messages: case.messages,
         })
     }
@@ -98,6 +114,7 @@ impl<S: ReporterCases, R: ReceiptCodes, C: Clock> FollowUp<S, R, C> {
     pub async fn send(&self, code: &str, text: MessageText) -> Result<(), FollowUpError> {
         let message = Message {
             author: Author::Reporter,
+            kind: MessageKind::Message,
             sent_on: self.clock.today(),
             text,
         };
@@ -105,6 +122,9 @@ impl<S: ReporterCases, R: ReceiptCodes, C: Clock> FollowUp<S, R, C> {
             AddedMessage::Added => Ok(()),
             AddedMessage::CaseNotFound => Err(FollowUpError::CaseNotFound),
             AddedMessage::CaseFull => Err(FollowUpError::CaseFull),
+            AddedMessage::AlreadyAcknowledged => Err(FollowUpError::Port(PortError::new(
+                "a message from the reporter was taken for an acknowledgement",
+            ))),
         }
     }
 
@@ -177,16 +197,41 @@ mod tests {
 
         let view = follow_up.view(CODE).await.unwrap();
         assert_eq!(view.received_on, date("2027-01-10"));
-        assert_eq!(view.acknowledgement_due, date("2027-01-17"));
-        assert_eq!(view.feedback_due, date("2027-04-17"));
+        assert_eq!(view.deadlines.acknowledgement.due, date("2027-01-17"));
+        assert_eq!(view.deadlines.feedback.due, date("2027-04-17"));
         assert_eq!(
             view.messages,
             [Message {
                 author: Author::Reporter,
+                kind: MessageKind::Message,
                 sent_on: date("2027-01-15"),
                 text
             }]
         );
+    }
+
+    #[test]
+    fn the_first_feedback_counts_and_ordinary_messages_do_not() {
+        let message = |kind, day| Message {
+            author: Author::CaseHandler,
+            kind,
+            sent_on: date(day),
+            text: MessageText::new("Hi").unwrap(),
+        };
+        let received = date("2027-01-10");
+        let ordinary = message(MessageKind::Message, "2027-01-11");
+        let dates = case_dates(received, std::slice::from_ref(&ordinary));
+        assert_eq!((dates.acknowledged, dates.feedback), (None, None));
+
+        let messages = [
+            ordinary,
+            message(MessageKind::Acknowledgement, "2027-01-12"),
+            message(MessageKind::Feedback, "2027-02-01"),
+            message(MessageKind::Feedback, "2027-03-01"),
+        ];
+        let dates = case_dates(received, &messages);
+        assert_eq!(dates.acknowledged, Some(date("2027-01-12")));
+        assert_eq!(dates.feedback, Some(date("2027-02-01")));
     }
 
     #[tokio::test]

@@ -71,6 +71,14 @@ impl Problem {
         )
     }
 
+    pub fn already_acknowledged() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "already_acknowledged",
+            "The receipt of the report has already been acknowledged",
+        )
+    }
+
     pub fn message_empty() -> Self {
         Self::new(
             StatusCode::UNPROCESSABLE_ENTITY,

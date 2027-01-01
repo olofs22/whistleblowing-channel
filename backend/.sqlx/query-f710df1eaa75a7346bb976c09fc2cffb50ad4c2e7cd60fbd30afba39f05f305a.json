@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT number, author, sent_on, body FROM messages WHERE case_id = $1 ORDER BY number",
+  "query": "SELECT case_id, number, author, kind, body,\n                CASE WHEN sent_on BETWEEN '1900-01-01' AND '9999-12-31' THEN sent_on END AS sent_on\n         FROM messages WHERE case_id = ANY($1) ORDER BY case_id, number",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "case_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "messages",
+            "name": "case_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "number",
         "type_info": "Int4",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "author",
         "type_info": "Text",
         "origin": {
@@ -26,18 +37,18 @@
         }
       },
       {
-        "ordinal": 2,
-        "name": "sent_on",
-        "type_info": "Date",
+        "ordinal": 3,
+        "name": "kind",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "messages",
-            "name": "sent_on"
+            "name": "kind"
           }
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "body",
         "type_info": "Bytea",
         "origin": {
@@ -46,19 +57,27 @@
             "name": "body"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "sent_on",
+        "type_info": "Date",
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
       false,
       false,
       false,
-      false
+      false,
+      false,
+      null
     ]
   },
-  "hash": "c6d5a802b5496f77d4065f6ef5cc4336114919d0adee8562a85fa74ca7d270f5"
+  "hash": "f710df1eaa75a7346bb976c09fc2cffb50ad4c2e7cd60fbd30afba39f05f305a"
 }

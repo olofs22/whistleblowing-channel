@@ -16,6 +16,17 @@ pub enum Author {
     CaseHandler,
 }
 
+/// A case handler decides the kind, because software cannot judge what a text says (ADR 0012).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MessageKind {
+    /// The only kind that a reporter can send.
+    Message,
+    /// Confirms that the report has been received. A case has at most one.
+    Acknowledgement,
+    /// Says what has been done and why. The first one in a case meets the deadline.
+    Feedback,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum InvalidMessage {
     #[error("the message is empty")]

@@ -49,7 +49,7 @@ test('enroll, reply to an assigned report, sign out, sign in and revoke access',
     // Run this fixture alone so only the synthetic report can be assigned.
     const ids = () => sql('SELECT id FROM cases;').trim().split(/\s+/).filter(Boolean);
     const before = new Set(ids());
-    const reporter = await browser.newPage();
+    const reporter = await (await browser.newContext()).newPage();
     const submitted = await reporter.request.post(origin + '/api/reports', {
       data: { whatHappened: 'Fictional procurement issue', whereAndWhen: 'Demo office' },
     });
@@ -96,6 +96,25 @@ test('enroll, reply to an assigned report, sign out, sign in and revoke access',
     await expect(
       reporter.getByRole('listitem').filter({ hasText: 'We are looking into the purchase.' }),
     ).toBeVisible();
+    page.on('dialog', (dialog) => void dialog.accept());
+    await page.getByRole('radio', { name: /^Confirmation/ }).check();
+    await expect(page.locator('#reply')).toHaveValue(/^We have received your report/);
+    expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+    await page.getByRole('button', { name: 'Send reply' }).click();
+    await expect(page.getByText('Receipt confirmed')).toBeVisible();
+    await expect(page.getByRole('radio', { name: /^Confirmation/ })).toHaveCount(0);
+    await page.getByRole('radio', { name: /^Feedback/ }).check();
+    await page.locator('#reply').fill('We have stopped the purchase.');
+    await page.getByRole('button', { name: 'Send reply' }).click();
+    await expect(page.getByText('Feedback given')).toBeVisible();
+    await reporter.reload();
+    await reporter.getByRole('textbox').fill(receiptCode);
+    await reporter.keyboard.press('Enter');
+    await expect(reporter.getByText('We told you what we have done')).toBeVisible();
+    await expect(
+      reporter.getByRole('listitem').filter({ hasText: 'Confirmation of receipt' }),
+    ).toContainText('We have received your report.');
+    expect((await new AxeBuilder({ page: reporter }).analyze()).violations).toEqual([]);
     await reporter.close();
     await page.reload();
     await out.click();

@@ -47,9 +47,25 @@
         <source>Last day for us to confirm that we have received it</source>
         <target>Sista dag för oss att bekräfta att vi har tagit emot den</target>
       </trans-unit>
+      <trans-unit id="case.acknowledged" datatype="html">
+        <source>We confirmed that we have received it</source>
+        <target>Vi bekräftade att vi har tagit emot den</target>
+      </trans-unit>
       <trans-unit id="case.feedbackDue" datatype="html">
         <source>Last day for us to tell you what we have done</source>
         <target>Sista dag för oss att berätta vad vi har gjort</target>
+      </trans-unit>
+      <trans-unit id="case.feedbackGiven" datatype="html">
+        <source>We told you what we have done</source>
+        <target>Vi berättade vad vi har gjort</target>
+      </trans-unit>
+      <trans-unit id="kind.acknowledgement" datatype="html">
+        <source>Confirmation of receipt</source>
+        <target>Bekräftelse på mottagande</target>
+      </trans-unit>
+      <trans-unit id="kind.feedback" datatype="html">
+        <source>Feedback</source>
+        <target>Återkoppling</target>
       </trans-unit>
       <trans-unit id="case.messages" datatype="html">
         <source>Messages</source>
@@ -406,9 +422,25 @@
         <source>Confirm receipt by</source>
         <target>Bekräfta senast</target>
       </trans-unit>
+      <trans-unit id="desk.acknowledged" datatype="html">
+        <source>Receipt confirmed</source>
+        <target>Mottagandet bekräftat</target>
+      </trans-unit>
       <trans-unit id="desk.feedback" datatype="html">
         <source>Give feedback by</source>
         <target>Återkoppla senast</target>
+      </trans-unit>
+      <trans-unit id="desk.feedbackGiven" datatype="html">
+        <source>Feedback given</source>
+        <target>Återkoppling lämnad</target>
+      </trans-unit>
+      <trans-unit id="desk.overdue" datatype="html">
+        <source>Overdue</source>
+        <target>Försenat</target>
+      </trans-unit>
+      <trans-unit id="desk.late" datatype="html">
+        <source>Done late</source>
+        <target>Gjordes för sent</target>
       </trans-unit>
       <trans-unit id="desk.empty" datatype="html">
         <source> No cases are assigned to you. </source>
@@ -433,6 +465,26 @@
       <trans-unit id="desk.handler" datatype="html">
         <source>Case handler</source>
         <target>Handläggare</target>
+      </trans-unit>
+      <trans-unit id="desk.kind" datatype="html">
+        <source>What are you sending?</source>
+        <target>Vad vill du skicka?</target>
+      </trans-unit>
+      <trans-unit id="desk.kindMessage" datatype="html">
+        <source>A message</source>
+        <target>Ett meddelande</target>
+      </trans-unit>
+      <trans-unit id="desk.kindAcknowledgement" datatype="html">
+        <source>Confirmation that the report has been received</source>
+        <target>Bekräftelse på att rapporten är mottagen</target>
+      </trans-unit>
+      <trans-unit id="desk.kindFeedback" datatype="html">
+        <source>Feedback on what has been done and why</source>
+        <target>Återkoppling om vad som har gjorts och varför</target>
+      </trans-unit>
+      <trans-unit id="desk.acknowledgementText" datatype="html">
+        <source>We have received your report. You can follow the case and write to us with your receipt code.</source>
+        <target>Vi har tagit emot din rapport. Du kan följa ärendet och skriva till oss med din kvittokod.</target>
       </trans-unit>
       <trans-unit id="desk.write" datatype="html">
         <source>Reply to the reporter</source>
@@ -485,6 +537,18 @@
       <trans-unit id="desk.uncertain" datatype="html">
         <source>Could not confirm delivery. Refresh the messages before trying again.</source>
         <target>Det gick inte att bekräfta att svaret skickades. Uppdatera meddelandena innan du försöker igen.</target>
+      </trans-unit>
+      <trans-unit id="desk.alreadyAcknowledged" datatype="html">
+        <source>Receipt has already been confirmed. Read the messages before you send again.</source>
+        <target>Mottagandet är redan bekräftat. Läs meddelandena innan du skickar igen.</target>
+      </trans-unit>
+      <trans-unit id="desk.confirmAcknowledgement" datatype="html">
+        <source>Send this to confirm that the report has been received? You cannot change or withdraw it.</source>
+        <target>Vill du skicka det här som bekräftelse på att rapporten är mottagen? Du kan inte ändra eller ta tillbaka det.</target>
+      </trans-unit>
+      <trans-unit id="desk.confirmFeedback" datatype="html">
+        <source>Send this as feedback? The case will show that feedback has been given, and you cannot change or withdraw it.</source>
+        <target>Vill du skicka det här som återkoppling? Ärendet visar då att återkoppling har lämnats, och du kan inte ändra eller ta tillbaka det.</target>
       </trans-unit>
       <trans-unit id="desk.title" datatype="html">
         <source>Case dashboard</source>

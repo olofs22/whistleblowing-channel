@@ -1,11 +1,11 @@
 use application::{
-    follow_up::{AddedMessage, Message, ReporterCases, StoredCase},
+    follow_up::{AddedMessage, Message, ReporterCases, StoredCase, case_dates},
     handler::{AssignedCases, CaseAccess, HandlerCase, HandlerCases, SessionHash},
     ports::{PortError, ReceiptCodeHash},
     submit_report::{CaseStore, NewCase},
 };
 use chrono::NaiveDate;
-use domain::message::{Author, MAX_REPORTER_MESSAGES, MessageText};
+use domain::message::{Author, MAX_REPORTER_MESSAGES, MessageKind, MessageText};
 use domain::report::Report;
 use uuid::Uuid;
 
@@ -99,6 +99,8 @@ impl HandlerCases for EncryptedCaseStore {
         .fetch_all(self.database.pool())
         .await
         .map_err(PortError::new)?;
+        let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+        let stored = stored_messages(self.database.pool(), &ids).await?;
         let mut cases = AssignedCases {
             readable: Vec::new(),
             damaged: Vec::new(),
@@ -118,7 +120,8 @@ impl HandlerCases for EncryptedCaseStore {
                     let encrypted_key = row
                         .encrypted_key
                         .ok_or_else(|| PortError::new("the case key is missing"))?;
-                    self.master_key
+                    let key = self
+                        .master_key
                         .open_case_key(
                             row.id,
                             stored_hash(row.receipt_code_hash)?,
@@ -126,10 +129,14 @@ impl HandlerCases for EncryptedCaseStore {
                             &encrypted_key,
                         )
                         .map_err(PortError::new)?;
-                    Ok(received_on)
+                    let messages = open_messages(
+                        &key,
+                        stored.iter().filter(|message| message.case_id == row.id),
+                    )?;
+                    Ok(case_dates(received_on, &messages))
                 };
                 match checked() {
-                    Ok(received_on) => cases.readable.push((row.id, received_on)),
+                    Ok(dates) => cases.readable.push((row.id, dates)),
                     Err(error) => cases.damaged.push((row.id, error)),
                 }
             }
@@ -141,9 +148,10 @@ impl HandlerCases for EncryptedCaseStore {
         &self,
         session: &SessionHash,
         case_id: Uuid,
+        kind: MessageKind,
         text: MessageText,
         today: NaiveDate,
-    ) -> Result<bool, PortError> {
+    ) -> Result<AddedMessage, PortError> {
         let mut tx = self.database.pool().begin().await.map_err(PortError::new)?;
         let Some(row) =
             sqlx::query!(
@@ -159,7 +167,7 @@ impl HandlerCases for EncryptedCaseStore {
             .await
             .map_err(PortError::new)?
         else {
-            return Ok(false);
+            return Ok(AddedMessage::CaseNotFound);
         };
         let access = CaseAccess {
             is_handler: row.role == "handler",
@@ -168,14 +176,15 @@ impl HandlerCases for EncryptedCaseStore {
             assigned_case: row.assigned_case,
         };
         if !access.allows(case_id) {
-            return Ok(false);
+            return Ok(AddedMessage::CaseNotFound);
         }
         let message = Message {
             author: Author::CaseHandler,
+            kind,
             text,
             sent_on: today,
         };
-        append_message(
+        let result = append_message(
             &mut tx,
             &self.master_key,
             case_id,
@@ -186,7 +195,7 @@ impl HandlerCases for EncryptedCaseStore {
         )
         .await?;
         tx.commit().await.map_err(PortError::new)?;
-        Ok(true)
+        Ok(result)
     }
 
     async fn read_case(
@@ -227,7 +236,7 @@ impl HandlerCases for EncryptedCaseStore {
             assigned_to: row.assigned_to,
             assigned_case: row.assigned_case,
         };
-        let Some((mut view, key)) = access.open(case_id, || {
+        let Some((report, key)) = access.open(case_id, || {
             let hash = stored_hash(row.receipt_code_hash)?;
             let key = self
                 .master_key
@@ -249,14 +258,18 @@ impl HandlerCases for EncryptedCaseStore {
                 identity.as_ref().map(|s| s.as_str()),
             )
             .map_err(PortError::new)?;
-            Ok((row.received_on, report, key))
+            Ok((report, key))
         })?
         else {
             return Ok(None);
         };
-        view.messages = read_messages(&mut *tx, case_id, &key).await?;
+        let messages = open_messages(&key, stored_messages(&mut *tx, &[case_id]).await?.iter())?;
         tx.commit().await.map_err(PortError::new)?;
-        Ok(Some(view))
+        Ok(Some(HandlerCase {
+            report,
+            dates: case_dates(row.received_on, &messages),
+            messages,
+        }))
     }
 }
 
@@ -279,7 +292,12 @@ impl ReporterCases for EncryptedCaseStore {
             .open_case_key(case.id, code, case.received_on, &case.encrypted_key)
             .map_err(PortError::new)?;
 
-        let messages = read_messages(self.database.pool(), case.id, &key).await?;
+        let messages = open_messages(
+            &key,
+            stored_messages(self.database.pool(), &[case.id])
+                .await?
+                .iter(),
+        )?;
         Ok(Some(StoredCase {
             received_on: case.received_on,
             messages,
@@ -337,34 +355,82 @@ fn author_from_column(text: &str) -> Result<Author, PortError> {
     }
 }
 
-async fn read_messages<'a>(
+const fn kind_to_column(kind: MessageKind) -> &'static str {
+    match kind {
+        MessageKind::Message => "message",
+        MessageKind::Acknowledgement => "acknowledgement",
+        MessageKind::Feedback => "feedback",
+    }
+}
+
+fn kind_from_column(text: &str) -> Result<MessageKind, PortError> {
+    match text {
+        "message" => Ok(MessageKind::Message),
+        "acknowledgement" => Ok(MessageKind::Acknowledgement),
+        "feedback" => Ok(MessageKind::Feedback),
+        _ => Err(PortError::new("unknown kind of message")),
+    }
+}
+
+struct StoredMessage {
+    case_id: Uuid,
+    number: i32,
+    author: String,
+    kind: String,
+    /// `None` when it is out of range.
+    sent_on: Option<NaiveDate>,
+    body: Vec<u8>,
+}
+
+/// Oldest first within each case. An impossible date must not fail the query, because it would hide the other cases.
+async fn stored_messages<'a>(
     db: impl sqlx::Executor<'a, Database = sqlx::Postgres>,
-    id: Uuid,
-    key: &CaseKey,
-) -> Result<Vec<Message>, PortError> {
-    sqlx::query!(
-        "SELECT number, author, sent_on, body FROM messages WHERE case_id = $1 ORDER BY number",
-        id,
+    cases: &[Uuid],
+) -> Result<Vec<StoredMessage>, PortError> {
+    sqlx::query_as!(
+        StoredMessage,
+        r#"SELECT case_id, number, author, kind, body,
+                CASE WHEN sent_on BETWEEN '1900-01-01' AND '9999-12-31' THEN sent_on END AS sent_on
+         FROM messages WHERE case_id = ANY($1) ORDER BY case_id, number"#,
+        cases,
     )
     .fetch_all(db)
     .await
-    .map_err(PortError::new)?
-    .into_iter()
-    .map(|row| {
-        let author = author_from_column(&row.author)?;
-        let field = Field::Message {
-            author,
-            number: row.number,
-            sent_on: row.sent_on,
-        };
-        let text = key.decrypt(field, &row.body).map_err(PortError::new)?;
-        Ok(Message {
-            author,
-            sent_on: row.sent_on,
-            text: MessageText::new(&text).map_err(PortError::new)?,
+    .map_err(PortError::new)
+}
+
+/// Needs every message of one case, oldest first. The numbers count from 1 without gaps, so a missing message is noticed
+/// unless it was the last one.
+fn open_messages<'a>(
+    key: &CaseKey,
+    stored: impl Iterator<Item = &'a StoredMessage>,
+) -> Result<Vec<Message>, PortError> {
+    (1..)
+        .zip(stored)
+        .map(|(expected, message)| {
+            if message.number != expected {
+                return Err(PortError::new("a message is missing"));
+            }
+            let sent_on = message
+                .sent_on
+                .ok_or_else(|| PortError::new("the date of a message is out of range"))?;
+            let author = author_from_column(&message.author)?;
+            let kind = kind_from_column(&message.kind)?;
+            let field = Field::Message {
+                author,
+                kind,
+                number: message.number,
+                sent_on,
+            };
+            let text = key.decrypt(field, &message.body).map_err(PortError::new)?;
+            Ok(Message {
+                author,
+                kind,
+                sent_on,
+                text: MessageText::new(&text).map_err(PortError::new)?,
+            })
         })
-    })
-    .collect::<Result<_, PortError>>()
+        .collect()
 }
 
 // Both writers hold the same cases row lock until the insert commits.
@@ -378,7 +444,8 @@ async fn append_message(
     message: Message,
 ) -> Result<AddedMessage, PortError> {
     let existing = sqlx::query!(
-            r#"SELECT COALESCE(MAX(number), 0) AS "last!", COUNT(*) FILTER (WHERE author = 'reporter') AS "from_reporter!"
+            r#"SELECT COALESCE(MAX(number), 0) AS "last!", COUNT(*) FILTER (WHERE author = 'reporter') AS "from_reporter!",
+                    COUNT(*) FILTER (WHERE kind = 'acknowledgement') AS "acknowledgements!"
              FROM messages WHERE case_id = $1"#,
             id,
         )
@@ -388,10 +455,14 @@ async fn append_message(
     if message.author == Author::Reporter && existing.from_reporter >= MAX_REPORTER_MESSAGES {
         return Ok(AddedMessage::CaseFull);
     }
+    if message.kind == MessageKind::Acknowledgement && existing.acknowledgements > 0 {
+        return Ok(AddedMessage::AlreadyAcknowledged);
+    }
     let number = existing.last + 1;
 
     let field = Field::Message {
         author: message.author,
+        kind: message.kind,
         number,
         sent_on: message.sent_on,
     };
@@ -400,10 +471,11 @@ async fn append_message(
         .and_then(|key| key.encrypt(field, message.text.as_str()))
         .map_err(PortError::new)?;
     sqlx::query!(
-        "INSERT INTO messages (case_id, number, author, sent_on, body) VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO messages (case_id, number, author, kind, sent_on, body) VALUES ($1, $2, $3, $4, $5, $6)",
         id,
         number,
         author_to_column(message.author),
+        kind_to_column(message.kind),
         message.sent_on,
         body,
     )

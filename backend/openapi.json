@@ -451,6 +451,15 @@
               }
             }
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -559,17 +568,11 @@
         "required": [
           "id",
           "receivedOn",
-          "acknowledgementDue",
-          "feedbackDue"
+          "deadlines"
         ],
         "properties": {
-          "acknowledgementDue": {
-            "type": "string",
-            "format": "date"
-          },
-          "feedbackDue": {
-            "type": "string",
-            "format": "date"
+          "deadlines": {
+            "$ref": "#/components/schemas/Deadlines"
           },
           "id": {
             "type": "string"
@@ -592,7 +595,7 @@
             "items": {
               "$ref": "#/components/schemas/AssignedCase"
             },
-            "description": "Oldest first."
+            "description": "The nearest open deadline first."
           },
           "damaged": {
             "type": "array",
@@ -607,12 +610,16 @@
         "type": "object",
         "required": [
           "author",
+          "kind",
           "sentOn",
           "text"
         ],
         "properties": {
           "author": {
             "$ref": "#/components/schemas/MessageAuthor"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MessageKind"
           },
           "sentOn": {
             "type": "string",
@@ -635,6 +642,55 @@
         },
         "additionalProperties": false
       },
+      "Deadline": {
+        "type": "object",
+        "required": [
+          "due",
+          "status"
+        ],
+        "properties": {
+          "doneOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The day it was done. Missing when it has not been done."
+          },
+          "due": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day."
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeadlineStatus"
+          }
+        }
+      },
+      "DeadlineStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "met",
+          "met_late",
+          "overdue"
+        ]
+      },
+      "Deadlines": {
+        "type": "object",
+        "required": [
+          "acknowledgement",
+          "feedback"
+        ],
+        "properties": {
+          "acknowledgement": {
+            "$ref": "#/components/schemas/Deadline"
+          },
+          "feedback": {
+            "$ref": "#/components/schemas/Deadline"
+          }
+        }
+      },
       "HealthStatus": {
         "type": "object",
         "required": [
@@ -651,6 +707,14 @@
         "enum": [
           "reporter",
           "case_handler"
+        ]
+      },
+      "MessageKind": {
+        "type": "string",
+        "enum": [
+          "message",
+          "acknowledgement",
+          "feedback"
         ]
       },
       "Problem": {
@@ -679,11 +743,15 @@
         "type": "object",
         "required": [
           "id",
+          "kind",
           "text"
         ],
         "properties": {
           "id": {
             "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MessageKind"
           },
           "text": {
             "type": "string",
@@ -698,20 +766,12 @@
         "description": "Does not include the report itself.",
         "required": [
           "receivedOn",
-          "acknowledgementDue",
-          "feedbackDue",
+          "deadlines",
           "messages"
         ],
         "properties": {
-          "acknowledgementDue": {
-            "type": "string",
-            "format": "date",
-            "description": "Last day to acknowledge receipt."
-          },
-          "feedbackDue": {
-            "type": "string",
-            "format": "date",
-            "description": "Last day to give feedback."
+          "deadlines": {
+            "$ref": "#/components/schemas/Deadlines"
           },
           "messages": {
             "type": "array",

@@ -8,8 +8,17 @@ import { Dashboard } from './dashboard';
 const DATES: AssignedCase = {
   id: '01234567-89ab-cdef-0123-456789abcdef',
   receivedOn: '2027-01-10',
-  acknowledgementDue: '2027-01-17',
-  feedbackDue: '2027-04-17',
+  deadlines: {
+    acknowledgement: { due: '2027-01-17', status: 'open' },
+    feedback: { due: '2027-04-17', status: 'open' },
+  },
+};
+const ACKNOWLEDGED: AssignedCase = {
+  ...DATES,
+  deadlines: {
+    acknowledgement: { due: '2027-01-17', doneOn: '2027-01-20', status: 'met_late' },
+    feedback: { due: '2027-04-17', status: 'overdue' },
+  },
 };
 const OTHER: AssignedCase = { ...DATES, id: '11111111-89ab-cdef-0123-456789abcdef' };
 const CASE: StaffCase = { dates: DATES, whatHappened: 'Bribes', messages: [] };
@@ -54,10 +63,130 @@ describe('Dashboard', () => {
     page.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
 
     const request = http.expectOne(reply.PATH);
-    expect(request.request.body).toEqual({ id: DATES.id, text: 'a'.repeat(5_000) });
+    expect(request.request.body).toEqual({
+      id: DATES.id,
+      kind: 'message',
+      text: 'a'.repeat(5_000),
+    });
     request.flush(null, { status: 503, statusText: 'Error' });
     await settle();
     http.verify();
+  });
+
+  describe('acknowledgement and feedback', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    async function chooseKind() {
+      const context = await openCase();
+      const { page, settle } = context;
+      const choose = async (label: string) => {
+        const labels = [...page.querySelectorAll('label')];
+        labels
+          .find((item) => item.textContent.includes(label))!
+          .querySelector('input')!
+          .click();
+        await settle();
+      };
+      const send = async () => {
+        page.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+        await settle();
+      };
+      const field = () => page.querySelector('textarea')!;
+      const checked = () =>
+        page.querySelector('input[type=radio]:checked')!.closest('label')!.textContent.trim();
+      return { ...context, choose, send, field, checked };
+    }
+
+    it('sends an acknowledgement only after the handler has confirmed it', async () => {
+      const { http, page, settle, choose, send, field, checked } = await chooseKind();
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      await choose('Confirmation');
+      expect(field().value).toContain('We have received your report.');
+      await send();
+      expect(confirm).toHaveBeenCalledOnce();
+      http.expectNone(reply.PATH);
+
+      confirm.mockReturnValue(true);
+      await send();
+      const request = http.expectOne(reply.PATH);
+      expect(request.request.body).toEqual({
+        id: DATES.id,
+        kind: 'acknowledgement',
+        text: field().value,
+      });
+      request.flush(null);
+      await settle();
+      http.expectOne(handlerCase.PATH).flush({ ...CASE, dates: ACKNOWLEDGED });
+      await settle();
+      expect(field().value).toBe('');
+      expect(checked()).toBe('A message');
+      expect(page.querySelector('form')!.textContent).not.toContain('Confirmation');
+      expect(page.querySelector('dl')!.textContent).toMatch(
+        /Receipt confirmed.*Jan 20, 2027.*Done late.*Give feedback by.*Overdue/s,
+      );
+    });
+
+    it('sends feedback, and asks nothing before an ordinary message', async () => {
+      const { http, page, settle, write, choose, send } = await chooseKind();
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      await write('We stopped the purchase.');
+      await send();
+      expect(confirm).not.toHaveBeenCalled();
+      http.expectOne(reply.PATH).flush(null, { status: 503, statusText: 'Error' });
+      await settle();
+
+      await choose('Feedback');
+      expect(page.textContent).toContain('Could not confirm delivery');
+      await send();
+      expect(confirm).toHaveBeenCalledOnce();
+      const body = { id: DATES.id, kind: 'feedback', text: 'We stopped the purchase.' };
+      expect(http.expectOne(reply.PATH).request.body).toEqual(body);
+    });
+
+    it('goes back to a message when a refresh shows that the receipt is confirmed', async () => {
+      const { http, page, settle, choose, send, field, checked } = await chooseKind();
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      await choose('Confirmation');
+      await send();
+      http.expectOne(reply.PATH).flush(null, { status: 503, statusText: 'Error' });
+      await settle();
+      expect(page.textContent).toContain('Could not confirm delivery');
+
+      const buttons = [...page.querySelectorAll('button')];
+      buttons.find((button) => button.textContent.trim() === 'Refresh')!.click();
+      http.expectOne(handlerCase.PATH).flush({ ...CASE, dates: ACKNOWLEDGED });
+      await settle();
+      expect(checked()).toBe('A message');
+      expect(field().value).toBe('');
+      expect(page.textContent).not.toContain('Could not confirm delivery');
+    });
+
+    it('keeps what the handler wrote, and removes only the suggested text', async () => {
+      const { write, choose, field } = await chooseKind();
+      await choose('Confirmation');
+      await choose('Feedback');
+      expect(field().value).toBe('');
+      await write('My own text');
+      await choose('Confirmation');
+      expect(field().value).toBe('My own text');
+      await choose('A message');
+      expect(field().value).toBe('My own text');
+    });
+
+    it('says that the receipt had already been confirmed, and keeps the text', async () => {
+      const { http, page, settle, write, choose, send, field, checked } = await chooseKind();
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      await write('My own text');
+      await choose('Confirmation');
+      await send();
+      http.expectOne(reply.PATH).flush(null, { status: 409, statusText: 'Error' });
+      await settle();
+      http.expectOne(handlerCase.PATH).flush({ ...CASE, dates: ACKNOWLEDGED });
+      await settle();
+      expect(page.textContent).toContain('has already been confirmed');
+      expect(field().value).toBe('My own text');
+      expect(checked()).toBe('A message');
+    });
   });
 
   for (const status of [0, 429, 503]) {

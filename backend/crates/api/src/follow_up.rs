@@ -10,7 +10,10 @@ use axum::{
     http::StatusCode,
 };
 use chrono::NaiveDate;
-use domain::message::{Author, InvalidMessage, MessageText};
+use domain::{
+    deadlines::{self, CaseDeadlines},
+    message::{self, Author, InvalidMessage, MessageText},
+};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -40,10 +43,89 @@ pub enum MessageAuthor {
     CaseHandler,
 }
 
+#[derive(Clone, Copy, Deserialize, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MessageKind {
+    Message,
+    Acknowledgement,
+    Feedback,
+}
+
+impl From<message::MessageKind> for MessageKind {
+    fn from(kind: message::MessageKind) -> Self {
+        match kind {
+            message::MessageKind::Message => Self::Message,
+            message::MessageKind::Acknowledgement => Self::Acknowledgement,
+            message::MessageKind::Feedback => Self::Feedback,
+        }
+    }
+}
+
+impl From<MessageKind> for message::MessageKind {
+    fn from(kind: MessageKind) -> Self {
+        match kind {
+            MessageKind::Message => Self::Message,
+            MessageKind::Acknowledgement => Self::Acknowledgement,
+            MessageKind::Feedback => Self::Feedback,
+        }
+    }
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DeadlineStatus {
+    Open,
+    Met,
+    MetLate,
+    Overdue,
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Deadline {
+    /// Last day.
+    due: NaiveDate,
+    /// The day it was done. Missing when it has not been done.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    done_on: Option<NaiveDate>,
+    status: DeadlineStatus,
+}
+
+impl From<deadlines::Deadline> for Deadline {
+    fn from(deadline: deadlines::Deadline) -> Self {
+        Self {
+            due: deadline.due,
+            done_on: deadline.done_on,
+            status: match deadline.status {
+                deadlines::DeadlineStatus::Open => DeadlineStatus::Open,
+                deadlines::DeadlineStatus::Met => DeadlineStatus::Met,
+                deadlines::DeadlineStatus::MetLate => DeadlineStatus::MetLate,
+                deadlines::DeadlineStatus::Overdue => DeadlineStatus::Overdue,
+            },
+        }
+    }
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct Deadlines {
+    acknowledgement: Deadline,
+    feedback: Deadline,
+}
+
+impl From<CaseDeadlines> for Deadlines {
+    fn from(deadlines: CaseDeadlines) -> Self {
+        Self {
+            acknowledgement: deadlines.acknowledgement.into(),
+            feedback: deadlines.feedback.into(),
+        }
+    }
+}
+
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CaseMessage {
     author: MessageAuthor,
+    kind: MessageKind,
     sent_on: NaiveDate,
     text: String,
 }
@@ -53,10 +135,7 @@ pub struct CaseMessage {
 #[serde(rename_all = "camelCase")]
 pub struct ReporterCase {
     received_on: NaiveDate,
-    /// Last day to acknowledge receipt.
-    acknowledgement_due: NaiveDate,
-    /// Last day to give feedback.
-    feedback_due: NaiveDate,
+    deadlines: Deadlines,
     /// Oldest first.
     messages: Vec<CaseMessage>,
 }
@@ -68,6 +147,7 @@ impl From<Message> for CaseMessage {
                 Author::Reporter => MessageAuthor::Reporter,
                 Author::CaseHandler => MessageAuthor::CaseHandler,
             },
+            kind: message.kind.into(),
             sent_on: message.sent_on,
             text: message.text.as_str().to_owned(),
         }
@@ -78,8 +158,7 @@ impl From<CaseView> for ReporterCase {
     fn from(case: CaseView) -> Self {
         Self {
             received_on: case.received_on,
-            acknowledgement_due: case.acknowledgement_due,
-            feedback_due: case.feedback_due,
+            deadlines: case.deadlines.into(),
             messages: case.messages.into_iter().map(Into::into).collect(),
         }
     }

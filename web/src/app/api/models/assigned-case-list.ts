@@ -5,7 +5,7 @@ import { AssignedCase } from '../models/assigned-case';
 export interface AssignedCaseList {
 
   /**
-   * Oldest first.
+   * The nearest open deadline first.
    */
   cases: Array<AssignedCase>;
 
