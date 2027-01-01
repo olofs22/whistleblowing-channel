@@ -105,14 +105,14 @@ export class FollowUpPage implements UnsavedWork {
 
   protected async open(): Promise<void> {
     if (this.busy()) return;
-    if (!this.code().trim()) {
+    const code = this.code().trim();
+    if (!code) {
       this.codeError.set($localize`:@@followUp.error.noCode:Enter your receipt code.`);
       return;
     }
     this.codeError.set(undefined);
     this.busy.set(true);
     try {
-      const code = this.code();
       this.openCase.set(await this.load(code));
       this.caseCode = code;
       this.focusHeading();
