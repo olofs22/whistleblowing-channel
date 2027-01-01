@@ -259,15 +259,14 @@ export class Dashboard {
   protected async send(id: string) {
     if (this.busy()) return;
     this.notice.set('');
+    const text = this.draft().trim();
     this.validation.set(
-      this.draft().trim()
-        ? lengthError(this.draft(), 5000)
-        : $localize`:@@desk.required:Write a reply first.`,
+      text ? lengthError(text, 5000) : $localize`:@@desk.required:Write a reply first.`,
     );
     if (this.validation()) return;
     this.busy.set(true);
     try {
-      await this.api.invoke(reply, { body: { id, text: this.draft() } });
+      await this.api.invoke(reply, { body: { id, text } });
       this.draft.set('');
       this.notice.set($localize`:@@desk.sent:Reply sent.`);
     } catch (e) {
