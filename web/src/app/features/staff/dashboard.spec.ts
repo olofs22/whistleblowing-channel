@@ -11,6 +11,7 @@ const DATES: AssignedCase = {
   acknowledgementDue: '2027-01-17',
   feedbackDue: '2027-04-17',
 };
+const OTHER: AssignedCase = { ...DATES, id: '11111111-89ab-cdef-0123-456789abcdef' };
 const CASE: StaffCase = { dates: DATES, whatHappened: 'Bribes', messages: [] };
 const LIST: AssignedCaseList = { cases: [DATES], damaged: [] };
 
@@ -149,11 +150,80 @@ describe('Dashboard', () => {
     http.expectOne(assignedCases.PATH).flush(null, { status: 503, statusText: 'Error' });
     await settle();
     page.querySelector<HTMLButtonElement>('[role=alert] button')!.click();
-    http.expectOne(assignedCases.PATH).flush({ cases: [], damaged: [] });
+    http.expectOne(assignedCases.PATH).flush({ cases: [OTHER], damaged: [] });
     await settle();
     sending.flush(null);
     await settle();
+
+    page.querySelector<HTMLButtonElement>('h3 button')!.click();
+    http.expectOne(handlerCase.PATH).flush({ ...CASE, dates: OTHER });
+    await settle();
+    expect(page.querySelector('textarea')!.value).toBe('');
     expect(page.textContent).not.toContain('Reply sent.');
+  });
+
+  it('does not open a case that was removed while it was loading', async () => {
+    const { http, page, settle } = await load(LIST);
+    page.querySelector<HTMLButtonElement>('h3 button')!.click();
+    const opening = http.expectOne(handlerCase.PATH);
+    document.dispatchEvent(new Event('visibilitychange'));
+    http.expectOne(assignedCases.PATH).flush({ cases: [], damaged: [] });
+    await settle();
+    opening.flush(CASE);
+    await settle();
+    expect(page.textContent).not.toContain('Bribes');
+  });
+
+  it('moves focus to the new button when a retry fails again', async () => {
+    const { http, page, settle } = await openCase();
+    const retryButton = () => page.querySelector<HTMLButtonElement>('[role=alert] button')!;
+    const fail = async () => {
+      http.expectOne(assignedCases.PATH).flush(null, { status: 503, statusText: 'Error' });
+      await settle();
+    };
+    document.dispatchEvent(new Event('visibilitychange'));
+    await fail();
+    const first = retryButton();
+    first.focus();
+    first.click();
+    await settle();
+    await fail();
+    expect(retryButton()).not.toBe(first);
+    expect(document.activeElement).toBe(retryButton());
+
+    // A newer check fails first, and the late answer must not leave the focus nowhere.
+    retryButton().click();
+    await settle();
+    const late = http.expectOne(assignedCases.PATH);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await fail();
+    expect(document.activeElement).toBe(document.body);
+    late.flush(LIST);
+    await settle();
+    expect(document.activeElement).toBe(retryButton());
+  });
+
+  it('does not reload the case or move focus when a retry is answered late', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const { http, page, settle } = await openCase();
+      document.dispatchEvent(new Event('visibilitychange'));
+      http.expectOne(assignedCases.PATH).flush(null, { status: 503, statusText: 'Error' });
+      await settle();
+      page.querySelector<HTMLButtonElement>('[role=alert] button')!.click();
+      const late = http.expectOne(assignedCases.PATH);
+      vi.advanceTimersByTime(30_000);
+      http.expectOne(assignedCases.PATH).flush(LIST);
+      await settle();
+      const field = page.querySelector('textarea')!;
+      field.focus();
+      late.flush(LIST);
+      await settle();
+      http.expectNone(handlerCase.PATH);
+      expect(document.activeElement).toBe(field);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('forgets the case and the reply when the session or the assignment has ended', async () => {

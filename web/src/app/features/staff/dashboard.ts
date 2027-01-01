@@ -232,12 +232,13 @@ export class Dashboard {
     if (!document.hidden) void this.checkAccess();
   }
 
-  private async checkAccess() {
+  /** Returns false when a newer answer has already decided what is shown. */
+  private async checkAccess(): Promise<boolean> {
     const check = ++this.sentChecks;
     const outdated = () => check < this.firstValidCheck || check < this.answeredCheck;
     try {
       const current = await this.api.invoke(assignedCases);
-      if (this.destroy.destroyed || outdated()) return;
+      if (this.destroy.destroyed || outdated()) return false;
       this.answeredCheck = check;
       this.cases.set(current.cases);
       this.damaged.set(current.damaged);
@@ -246,20 +247,27 @@ export class Dashboard {
       this.unchecked.set(false);
       if (!document.hidden) this.hidden.set(false);
     } catch (e) {
-      if (this.destroy.destroyed) return;
+      if (this.destroy.destroyed) return false;
       if (e instanceof HttpErrorResponse && e.status === 401) this.failed(e);
-      else if (!outdated()) {
+      else if (outdated()) return false;
+      else {
         this.answeredCheck = check;
         this.hidden.set(true);
         this.unchecked.set(true);
       }
     }
+    return true;
   }
 
   protected async retry() {
     // Removes the message, so that a new failure is announced again.
     this.unchecked.set(false);
-    await this.checkAccess();
+    // A late answer must not reload the case or move focus while someone writes.
+    if (!(await this.checkAccess())) {
+      // The button that was clicked is gone, so the focus may have nowhere to be.
+      if (document.activeElement === document.body) this.focus();
+      return;
+    }
     if (!this.hidden() && this.selected()) await this.refresh();
     this.focus();
   }
