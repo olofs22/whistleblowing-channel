@@ -324,10 +324,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AssignedCase"
-                  }
+                  "$ref": "#/components/schemas/AssignedCaseList"
                 }
               }
             }
@@ -580,6 +577,29 @@
           "receivedOn": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "AssignedCaseList": {
+        "type": "object",
+        "required": [
+          "cases",
+          "damaged"
+        ],
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssignedCase"
+            },
+            "description": "Oldest first."
+          },
+          "damaged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of assigned cases whose stored data is damaged. They cannot be opened."
           }
         }
       },

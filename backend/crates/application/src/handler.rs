@@ -19,12 +19,20 @@ pub struct HandlerCase {
     pub feedback_due: NaiveDate,
 }
 
+/// The cases assigned to a handler.
+pub struct AssignedCases {
+    /// Oldest first.
+    pub readable: Vec<(Uuid, NaiveDate)>,
+    /// Cases that failed the integrity check. They have no date, because a changed date gives a false deadline.
+    pub damaged: Vec<(Uuid, PortError)>,
+}
+
 pub trait HandlerCases: Send + Sync {
-    /// Oldest first. Check the integrity of the date before using it.
+    /// Checks the integrity of every date. A damaged case must not hide the others.
     fn assigned(
         &self,
         session: &SessionHash,
-    ) -> impl Future<Output = Result<Vec<(Uuid, NaiveDate)>, PortError>> + Send;
+    ) -> impl Future<Output = Result<AssignedCases, PortError>> + Send;
 
     fn reply(
         &self,

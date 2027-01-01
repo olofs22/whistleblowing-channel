@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use application::handler::SessionHash;
+use application::{handler::SessionHash, ports::PortError};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
@@ -19,26 +19,34 @@ use crate::database::Database;
 pub const SESSION_SECONDS: i32 = 3600;
 pub const CHALLENGE_SECONDS: u64 = 300;
 const MAX_PENDING: usize = 1024;
+/// Someone who knows an account ID can start sign-ins. They must not use up the places of other accounts.
+/// They can still push out a pending sign-in of that one account. IDs are random, and nginx limits the rate.
+const MAX_PENDING_PER_ACCOUNT: usize = 5;
 
 #[derive(Debug, Error)]
 pub enum AuthError {
     #[error("authentication failed")]
     Denied,
-    #[error("authentication unavailable")]
-    Unavailable,
+    #[error("authentication unavailable: {0}")]
+    Unavailable(PortError),
 }
 
 use AuthError::{Denied, Unavailable};
 
 impl From<sqlx::Error> for AuthError {
-    fn from(_: sqlx::Error) -> Self {
-        Unavailable
+    fn from(error: sqlx::Error) -> Self {
+        Unavailable(PortError::new(error))
     }
+}
+
+/// Names the failed step only. The error itself may quote a credential.
+fn unavailable<E>(step: &'static str) -> impl FnOnce(E) -> AuthError {
+    move |_| Unavailable(PortError::new(step))
 }
 
 fn random_token() -> Result<Zeroizing<String>, AuthError> {
     let mut bytes = Zeroizing::new([0u8; 32]);
-    getrandom::fill(bytes.as_mut()).map_err(|_| Unavailable)?;
+    getrandom::fill(bytes.as_mut()).map_err(unavailable("no random bytes"))?;
     Ok(Zeroizing::new(hex::encode(bytes.as_slice())))
 }
 
@@ -60,6 +68,24 @@ struct Pending {
     ceremony: Ceremony,
 }
 
+/// Drops expired ceremonies, and the oldest of an account that has too many.
+fn make_room(pending: &mut HashMap<[u8; 32], Pending>, account: Uuid) -> Result<(), AuthError> {
+    pending.retain(|_, entry| entry.started.elapsed() < Duration::from_secs(CHALLENGE_SECONDS));
+    let own = || pending.iter().filter(|(_, entry)| entry.account == account);
+    if own().count() >= MAX_PENDING_PER_ACCOUNT {
+        let oldest = own()
+            .min_by_key(|(_, entry)| entry.started)
+            .map(|(id, _)| *id);
+        if let Some(id) = oldest {
+            pending.remove(&id);
+        }
+    }
+    if pending.len() >= MAX_PENDING {
+        return Err(Unavailable(PortError::new("too many pending ceremonies")));
+    }
+    Ok(())
+}
+
 pub struct Passkeys {
     db: Database,
     origin: String,
@@ -69,18 +95,23 @@ pub struct Passkeys {
 
 impl Passkeys {
     pub fn new(db: Database, origin: String) -> Result<Self, AuthError> {
-        let url = Url::parse(&origin).map_err(|_| Unavailable)?;
-        let domain = url.domain().ok_or(Unavailable)?;
+        let url = Url::parse(&origin).map_err(unavailable("the staff origin is not a URL"))?;
+        let domain = url
+            .domain()
+            .ok_or(())
+            .map_err(unavailable("the staff origin has no domain"))?;
         if origin != url.origin().ascii_serialization()
             || !(url.scheme() == "https" || (domain == "localhost" && url.scheme() == "http"))
         {
-            return Err(Unavailable);
+            return Err(Unavailable(PortError::new(
+                "the staff origin must be an exact HTTPS origin, or HTTP on localhost",
+            )));
         }
         let webauthn = WebauthnBuilder::new(domain, &url)
-            .map_err(|_| Unavailable)?
+            .map_err(unavailable("WebAuthn rejected the staff origin"))?
             .rp_name("Whistleblowing channel")
             .build()
-            .map_err(|_| Unavailable)?;
+            .map_err(unavailable("WebAuthn rejected the configuration"))?;
         Ok(Self {
             db,
             origin,
@@ -116,7 +147,7 @@ impl Passkeys {
             let (options, state) = self
                 .webauthn
                 .start_passkey_registration(account, &name, &name, None)
-                .map_err(|_| Unavailable)?;
+                .map_err(unavailable("enrollment could not start"))?;
             (serde_json::to_value(options), Ceremony::Enroll(hash, state))
         } else {
             let row = sqlx::query!(
@@ -128,22 +159,24 @@ impl Passkeys {
             .fetch_optional(self.db.pool())
             .await?
             .ok_or(Denied)?;
-            let key: Passkey = serde_json::from_str(&row.credential).map_err(|_| Unavailable)?;
+            let key: Passkey = serde_json::from_str(&row.credential)
+                .map_err(unavailable("a stored passkey is damaged"))?;
             let (options, state) = self
                 .webauthn
                 .start_passkey_authentication(std::slice::from_ref(&key))
-                .map_err(|_| Unavailable)?;
+                .map_err(unavailable("sign-in could not start"))?;
             (
                 serde_json::to_value(options),
                 Ceremony::SignIn(row.revision, Box::new(key), state),
             )
         };
         let token = random_token()?;
-        let mut pending = self.pending.lock().map_err(|_| Unavailable)?;
-        pending.retain(|_, entry| entry.started.elapsed() < Duration::from_secs(CHALLENGE_SECONDS));
-        if pending.len() >= MAX_PENDING {
-            return Err(Unavailable);
-        }
+        let options = options.map_err(unavailable("options could not be encoded"))?;
+        let mut pending = self
+            .pending
+            .lock()
+            .map_err(unavailable("pending ceremonies are locked"))?;
+        make_room(&mut pending, account)?;
         pending.insert(
             digest(&token)?,
             Pending {
@@ -152,7 +185,7 @@ impl Passkeys {
                 ceremony,
             },
         );
-        Ok((options.map_err(|_| Unavailable)?, token))
+        Ok((options, token))
     }
 
     pub async fn finish(
@@ -164,7 +197,7 @@ impl Passkeys {
         let pending = self
             .pending
             .lock()
-            .map_err(|_| Unavailable)?
+            .map_err(unavailable("pending ceremonies are locked"))?
             .remove(&digest(challenge)?)
             .ok_or(Denied)?;
         if pending.started.elapsed() >= Duration::from_secs(CHALLENGE_SECONDS) {
@@ -190,7 +223,8 @@ impl Passkeys {
                 (*key, None, Some(revision))
             }
         };
-        let credential = serde_json::to_string(&key).map_err(|_| Unavailable)?;
+        let credential =
+            serde_json::to_string(&key).map_err(unavailable("a passkey could not be encoded"))?;
         let revision = Uuid::new_v4();
         let mut tx = self.db.pool().begin().await?;
         // Serialize with account suspension and role changes. Recheck after the browser round trip.
@@ -292,6 +326,54 @@ mod tests {
             assert!(Passkeys::new(db.clone(), bad.into()).is_err());
         }
         assert!(Passkeys::new(db, "https://example.org".into()).is_ok());
+    }
+
+    async fn invite(pool: &PgPool) -> (String, Zeroizing<String>) {
+        let account = Uuid::new_v4();
+        let invitation = random_token().unwrap();
+        sqlx::query("INSERT INTO staff_accounts (id, role) VALUES ($1, 'handler')")
+            .bind(account)
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO staff_invitations VALUES ($1, $2, now() + interval '1 minute')")
+            .bind(account)
+            .bind(digest(&invitation).unwrap().as_slice())
+            .execute(pool)
+            .await
+            .unwrap();
+        (account.to_string(), invitation)
+    }
+
+    #[sqlx::test]
+    async fn one_account_cannot_use_up_the_pending_ceremonies(pool: PgPool) {
+        let auth = Passkeys::new(pool.clone().into(), "http://localhost:8080".into()).unwrap();
+        let (other, other_invitation) = invite(&pool).await;
+        let (_, others) = auth.start(&other, Some(&other_invitation)).await.unwrap();
+        let (id, invitation) = invite(&pool).await;
+        let mut tokens = Vec::new();
+        for _ in 0..=MAX_PENDING_PER_ACCOUNT {
+            tokens.push(auth.start(&id, Some(&invitation)).await.unwrap().1);
+        }
+        let pending = auth.pending.lock().unwrap();
+        let waits = |token: &str| pending.contains_key(&digest(token).unwrap());
+        assert_eq!(pending.len(), MAX_PENDING_PER_ACCOUNT + 1);
+        assert!(!waits(&tokens[0]), "the oldest makes room");
+        assert!(tokens[1..].iter().all(|token| waits(token)));
+        assert!(waits(&others), "another account is not affected");
+    }
+
+    #[sqlx::test]
+    async fn a_database_failure_keeps_its_cause(pool: PgPool) {
+        let auth = Passkeys::new(pool.clone().into(), "http://localhost:8080".into()).unwrap();
+        sqlx::query("ALTER TABLE staff_sessions RENAME TO gone")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let Err(error) = auth.session(&"a".repeat(64)).await else {
+            panic!("expected an error");
+        };
+        assert!(error.to_string().contains("staff_sessions"));
     }
 
     #[sqlx::test]

@@ -442,6 +442,26 @@
         <source>Could not load your cases. Check your access and refresh.</source>
         <target>Det gick inte att läsa in dina ärenden. Kontrollera din behörighet och uppdatera sidan.</target>
       </trans-unit>
+      <trans-unit id="desk.unchecked" datatype="html">
+        <source>Could not check your access, so your cases are hidden.</source>
+        <target>Det gick inte att kontrollera din behörighet, så dina ärenden är dolda.</target>
+      </trans-unit>
+      <trans-unit id="desk.draftKept" datatype="html">
+        <source> Your unsent reply is kept until your access can be checked. </source>
+        <target>Ditt oskickade svar finns kvar tills din behörighet kan kontrolleras.</target>
+      </trans-unit>
+      <trans-unit id="desk.stale" datatype="html">
+        <source>Could not load the case. What you see may be out of date.</source>
+        <target>Det gick inte att läsa in ärendet. Det som visas kan vara inaktuellt.</target>
+      </trans-unit>
+      <trans-unit id="desk.retry" datatype="html">
+        <source> Try again </source>
+        <target>Försök igen</target>
+      </trans-unit>
+      <trans-unit id="desk.damaged" datatype="html">
+        <source> These cases are assigned to you but cannot be opened, because their stored data is damaged. Their deadlines still apply. Contact the person who runs the service. </source>
+        <target>De här ärendena är tilldelade dig men kan inte öppnas, eftersom deras lagrade uppgifter är skadade. Tidsfristerna gäller fortfarande. Kontakta den som driver tjänsten.</target>
+      </trans-unit>
       <trans-unit id="desk.discard" datatype="html">
         <source>Discard the unsent reply?</source>
         <target>Vill du kasta det oskickade svaret?</target>

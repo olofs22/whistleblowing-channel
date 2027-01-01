@@ -1,6 +1,6 @@
 use application::{
     follow_up::{AddedMessage, Message, ReporterCases, StoredCase},
-    handler::{CaseAccess, HandlerCase, HandlerCases, SessionHash},
+    handler::{AssignedCases, CaseAccess, HandlerCase, HandlerCases, SessionHash},
     ports::{PortError, ReceiptCodeHash},
     submit_report::{CaseStore, NewCase},
 };
@@ -82,21 +82,27 @@ impl CaseStore for EncryptedCaseStore {
 }
 
 impl HandlerCases for EncryptedCaseStore {
-    async fn assigned(&self, session: &SessionHash) -> Result<Vec<(Uuid, NaiveDate)>, PortError> {
+    async fn assigned(&self, session: &SessionHash) -> Result<AssignedCases, PortError> {
+        // A missing key or an impossible date must show up as a damaged case. It must not hide the case or fail the query.
         let rows = sqlx::query!(
-            "SELECT a.role, a.id AS actor, x.account_id AS assigned_to, x.case_id AS assigned_case,
-                    c.id, c.received_on, c.receipt_code_hash, k.encrypted_key
+            r#"SELECT a.role, a.id AS actor, x.account_id AS assigned_to, x.case_id AS assigned_case,
+                    c.id, c.receipt_code_hash, k.encrypted_key AS "encrypted_key?",
+                    CASE WHEN c.received_on BETWEEN '1900-01-01' AND '9999-12-31'
+                         THEN c.received_on END AS "received_on?"
              FROM staff_sessions s JOIN staff_accounts a ON a.id=s.account_id
              JOIN case_assignments x ON x.account_id=a.id JOIN cases c ON c.id=x.case_id
-             JOIN case_keys k ON k.case_id=c.id
+             LEFT JOIN case_keys k ON k.case_id=c.id
              WHERE s.token_hash=$1 AND s.expires_at>statement_timestamp() AND a.enabled
-             ORDER BY c.received_on, c.id",
+             ORDER BY c.received_on, c.id"#,
             session.0.as_slice()
         )
         .fetch_all(self.database.pool())
         .await
         .map_err(PortError::new)?;
-        let mut cases = Vec::new();
+        let mut cases = AssignedCases {
+            readable: Vec::new(),
+            damaged: Vec::new(),
+        };
         for row in rows {
             let access = CaseAccess {
                 is_handler: row.role == "handler",
@@ -105,15 +111,27 @@ impl HandlerCases for EncryptedCaseStore {
                 assigned_case: row.assigned_case,
             };
             if access.allows(row.id) {
-                self.master_key
-                    .open_case_key(
-                        row.id,
-                        stored_hash(row.receipt_code_hash)?,
-                        row.received_on,
-                        &row.encrypted_key,
-                    )
-                    .map_err(PortError::new)?;
-                cases.push((row.id, row.received_on));
+                let checked = || {
+                    let received_on = row
+                        .received_on
+                        .ok_or_else(|| PortError::new("the received date is out of range"))?;
+                    let encrypted_key = row
+                        .encrypted_key
+                        .ok_or_else(|| PortError::new("the case key is missing"))?;
+                    self.master_key
+                        .open_case_key(
+                            row.id,
+                            stored_hash(row.receipt_code_hash)?,
+                            received_on,
+                            &encrypted_key,
+                        )
+                        .map_err(PortError::new)?;
+                    Ok(received_on)
+                };
+                match checked() {
+                    Ok(received_on) => cases.readable.push((row.id, received_on)),
+                    Err(error) => cases.damaged.push((row.id, error)),
+                }
             }
         }
         Ok(cases)

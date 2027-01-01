@@ -7,12 +7,12 @@ import { filter, map } from 'rxjs/operators';
 import { StrictHttpResponse } from '../../strict-http-response';
 import { RequestBuilder } from '../../request-builder';
 
-import { AssignedCase } from '../../models/assigned-case';
+import { AssignedCaseList } from '../../models/assigned-case-list';
 
 export interface AssignedCases$Params {
 }
 
-export function assignedCases(http: HttpClient, rootUrl: string, params?: AssignedCases$Params, context?: HttpContext): Observable<StrictHttpResponse<Array<AssignedCase>>> {
+export function assignedCases(http: HttpClient, rootUrl: string, params?: AssignedCases$Params, context?: HttpContext): Observable<StrictHttpResponse<AssignedCaseList>> {
   const rb = new RequestBuilder(rootUrl, assignedCases.PATH, 'post');
   if (params) {
   }
@@ -22,7 +22,7 @@ export function assignedCases(http: HttpClient, rootUrl: string, params?: Assign
   ).pipe(
     filter((r: any): r is HttpResponse<any> => r instanceof HttpResponse),
     map((r: HttpResponse<any>) => {
-      return r as StrictHttpResponse<Array<AssignedCase>>;
+      return r as StrictHttpResponse<AssignedCaseList>;
     })
   );
 }

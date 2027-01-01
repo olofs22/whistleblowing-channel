@@ -1,8 +1,8 @@
 use crate::follow_up::CaseMessage;
 use crate::problem::Problem;
 use application::{
-    handler::{HandlerCases, SessionHash},
-    ports::Clock,
+    handler::{AssignedCases, HandlerCases, SessionHash},
+    ports::{Clock, PortError},
 };
 use axum::{
     Json, Router,
@@ -67,9 +67,17 @@ impl From<AuthError> for Problem {
                 "authentication_failed",
                 "Authentication failed",
             ),
-            AuthError::Unavailable => Problem::service_unavailable(),
+            AuthError::Unavailable(error) => {
+                tracing::error!(%error, "staff authentication failed to run");
+                Problem::service_unavailable()
+            }
         }
     }
+}
+
+fn store_failed(error: PortError) -> Problem {
+    tracing::error!(%error, "a case could not be read or changed by a handler");
+    Problem::service_unavailable()
 }
 
 fn same_origin(auth: &Passkeys, headers: &HeaderMap) -> Result<(), AuthError> {
@@ -186,6 +194,39 @@ pub struct AssignedCase {
     feedback_due: NaiveDate,
 }
 
+#[derive(Serialize, ToSchema)]
+pub struct AssignedCaseList {
+    /// Oldest first.
+    cases: Vec<AssignedCase>,
+    /// IDs of assigned cases whose stored data is damaged. They cannot be opened.
+    damaged: Vec<String>,
+}
+
+impl From<AssignedCases> for AssignedCaseList {
+    fn from(list: AssignedCases) -> Self {
+        Self {
+            cases: list
+                .readable
+                .into_iter()
+                .map(|(id, received_on)| AssignedCase {
+                    id: id.to_string(),
+                    received_on,
+                    acknowledgement_due: deadlines::acknowledgement_due(received_on),
+                    feedback_due: deadlines::feedback_due(received_on, None),
+                })
+                .collect(),
+            damaged: list
+                .damaged
+                .into_iter()
+                .map(|(id, error)| {
+                    tracing::error!(case = %id, %error, "an assigned case is damaged");
+                    id.to_string()
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CaseRequest {
@@ -211,26 +252,14 @@ pub struct ReplyRequest {
 }
 
 #[utoipa::path(post,path="/api/staff/cases",tag="staff",operation_id="assignedCases",
- responses((status=200,body=[AssignedCase]),(status=401,body=Problem),(status=503,body=Problem)))]
+ responses((status=200,body=AssignedCaseList),(status=401,body=Problem),(status=503,body=Problem)))]
 pub async fn assigned_cases(
     State((auth, store)): State<Dashboard>,
     headers: HeaderMap,
-) -> Result<Json<Vec<AssignedCase>>, Problem> {
+) -> Result<Json<AssignedCaseList>, Problem> {
     let session = verified(&auth, &headers).await?;
-    let list = store
-        .assigned(&session)
-        .await
-        .map_err(|_| Problem::service_unavailable())?;
-    Ok(Json(
-        list.into_iter()
-            .map(|(id, received_on)| AssignedCase {
-                id: id.to_string(),
-                received_on,
-                acknowledgement_due: deadlines::acknowledgement_due(received_on),
-                feedback_due: deadlines::feedback_due(received_on, None),
-            })
-            .collect(),
-    ))
+    let list = store.assigned(&session).await.map_err(store_failed)?;
+    Ok(Json(list.into()))
 }
 
 #[utoipa::path(post,path="/api/staff/case",tag="staff",operation_id="handlerCase",request_body=CaseRequest,
@@ -245,7 +274,7 @@ pub async fn handler_case(
     let view = store
         .read_case(&session, id)
         .await
-        .map_err(|_| Problem::service_unavailable())?
+        .map_err(store_failed)?
         .ok_or_else(Problem::case_not_found)?;
     Ok(Json(StaffCase {
         dates: AssignedCase {
@@ -278,9 +307,50 @@ pub async fn reply(
     if !store
         .reply(&session, id, text, SystemClock.today())
         .await
-        .map_err(|_| Problem::service_unavailable())?
+        .map_err(store_failed)?
     {
         return Err(Problem::case_not_found());
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logging::capture;
+
+    #[test]
+    fn failures_are_logged_but_not_shown_to_the_client() {
+        let logs = capture("info", || {
+            let problem = store_failed(PortError::new("store cause"));
+            assert_eq!(
+                problem.into_response().status(),
+                StatusCode::SERVICE_UNAVAILABLE
+            );
+            let problem: Problem = AuthError::Unavailable(PortError::new("auth cause")).into();
+            assert_eq!(
+                problem.into_response().status(),
+                StatusCode::SERVICE_UNAVAILABLE
+            );
+        });
+        assert!(logs.contains("store cause") && logs.contains("auth cause"));
+    }
+
+    #[test]
+    fn a_damaged_case_is_listed_without_dates_and_logged() {
+        let id = "00000000-0000-0000-0000-000000000001";
+        let logs = capture("info", || {
+            let list: AssignedCaseList = AssignedCases {
+                readable: vec![(
+                    "00000000-0000-0000-0000-000000000002".parse().unwrap(),
+                    "2027-01-10".parse().unwrap(),
+                )],
+                damaged: vec![(id.parse().unwrap(), PortError::new("wrong key"))],
+            }
+            .into();
+            assert_eq!(list.cases.len(), 1);
+            assert_eq!(list.damaged, [id]);
+        });
+        assert!(logs.contains(id) && logs.contains("wrong key"));
+    }
 }

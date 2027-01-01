@@ -418,6 +418,47 @@ async fn handler_read_rejects_a_changed_date_before_using_deadlines(pool: PgPool
 }
 
 #[sqlx::test]
+async fn a_damaged_case_does_not_hide_the_others(pool: PgPool) {
+    let store = EncryptedCaseStore::new(Database::from(pool.clone()), master_key());
+    store
+        .create(case(1, Report::new("Intact", None, None).unwrap()))
+        .await
+        .unwrap();
+    let intact = stored_report(&pool).await.0;
+    store
+        .create(case(2, Report::new("Damaged", None, None).unwrap()))
+        .await
+        .unwrap();
+    let damaged: Uuid = sqlx::query_scalar("SELECT id FROM cases WHERE id <> $1")
+        .bind(intact)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let session = staff_session(&pool, "handler", 1, intact).await;
+    sqlx::query("INSERT INTO case_assignments SELECT $1, account_id FROM staff_sessions")
+        .bind(damaged)
+        .execute(&pool)
+        .await
+        .unwrap();
+    for damage in [
+        "UPDATE cases SET received_on = received_on + 1 WHERE id = $1",
+        "UPDATE cases SET received_on = 'infinity' WHERE id = $1",
+        "DELETE FROM case_keys WHERE case_id = $1",
+    ] {
+        sqlx::query(damage)
+            .bind(damaged)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let assigned = store.assigned(&session).await.unwrap();
+        assert_eq!(assigned.readable.len(), 1, "{damage}");
+        assert_eq!(assigned.readable[0].0, intact);
+        assert_eq!(assigned.damaged.len(), 1, "{damage}");
+        assert_eq!(assigned.damaged[0].0, damaged);
+    }
+}
+
+#[sqlx::test]
 async fn dashboard_and_replies_require_a_current_assignment(pool: PgPool) {
     let store = EncryptedCaseStore::new(Database::from(pool.clone()), master_key());
     store
@@ -440,9 +481,10 @@ async fn dashboard_and_replies_require_a_current_assignment(pool: PgPool) {
     let today = "2027-01-11".parse().unwrap();
     let text = || MessageText::new("Thank you").unwrap();
     let assigned = store.assigned(&handler).await.unwrap();
-    assert_eq!(assigned.len(), 1);
-    assert_eq!(assigned[0].0, id);
-    assert!(store.assigned(&admin).await.unwrap().is_empty());
+    assert_eq!(assigned.readable.len(), 1);
+    assert_eq!(assigned.readable[0].0, id);
+    assert!(assigned.damaged.is_empty());
+    assert!(store.assigned(&admin).await.unwrap().readable.is_empty());
     for denied in [&admin, &colleague, &SessionHash([0; 32])] {
         assert!(!store.reply(denied, id, text(), today).await.unwrap());
     }
@@ -472,7 +514,7 @@ async fn dashboard_and_replies_require_a_current_assignment(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
-    assert!(store.assigned(&handler).await.unwrap().is_empty());
+    assert!(store.assigned(&handler).await.unwrap().readable.is_empty());
     assert!(!store.reply(&handler, id, text(), today).await.unwrap());
     assert!(
         store

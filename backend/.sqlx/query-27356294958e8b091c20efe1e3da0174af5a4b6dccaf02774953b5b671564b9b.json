@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT a.role, a.id AS actor, x.account_id AS assigned_to, x.case_id AS assigned_case,\n                    c.id, c.received_on, c.receipt_code_hash, k.encrypted_key\n             FROM staff_sessions s JOIN staff_accounts a ON a.id=s.account_id\n             JOIN case_assignments x ON x.account_id=a.id JOIN cases c ON c.id=x.case_id\n             JOIN case_keys k ON k.case_id=c.id\n             WHERE s.token_hash=$1 AND s.expires_at>statement_timestamp() AND a.enabled\n             ORDER BY c.received_on, c.id",
+  "query": "SELECT a.role, a.id AS actor, x.account_id AS assigned_to, x.case_id AS assigned_case,\n                    c.id, c.receipt_code_hash, k.encrypted_key AS \"encrypted_key?\",\n                    CASE WHEN c.received_on BETWEEN '1900-01-01' AND '9999-12-31'\n                         THEN c.received_on END AS \"received_on?\"\n             FROM staff_sessions s JOIN staff_accounts a ON a.id=s.account_id\n             JOIN case_assignments x ON x.account_id=a.id JOIN cases c ON c.id=x.case_id\n             LEFT JOIN case_keys k ON k.case_id=c.id\n             WHERE s.token_hash=$1 AND s.expires_at>statement_timestamp() AND a.enabled\n             ORDER BY c.received_on, c.id",
   "describe": {
     "columns": [
       {
@@ -60,17 +60,6 @@
       },
       {
         "ordinal": 5,
-        "name": "received_on",
-        "type_info": "Date",
-        "origin": {
-          "Table": {
-            "table": "cases",
-            "name": "received_on"
-          }
-        }
-      },
-      {
-        "ordinal": 6,
         "name": "receipt_code_hash",
         "type_info": "Bytea",
         "origin": {
@@ -81,8 +70,8 @@
         }
       },
       {
-        "ordinal": 7,
-        "name": "encrypted_key",
+        "ordinal": 6,
+        "name": "encrypted_key?",
         "type_info": "Bytea",
         "origin": {
           "Table": {
@@ -90,6 +79,12 @@
             "name": "encrypted_key"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "received_on?",
+        "type_info": "Date",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -105,8 +100,8 @@
       false,
       false,
       false,
-      false
+      null
     ]
   },
-  "hash": "3e2e8da8642345e4d31b2408e70f4f315e412d9ee6c69ed859e05759fd5ebaa0"
+  "hash": "27356294958e8b091c20efe1e3da0174af5a4b6dccaf02774953b5b671564b9b"
 }
