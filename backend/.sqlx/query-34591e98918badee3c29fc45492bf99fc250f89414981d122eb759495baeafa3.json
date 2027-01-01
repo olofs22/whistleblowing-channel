@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO messages (case_id, number, author, sent_on, body) VALUES ($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Text",
+        "Date",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "34591e98918badee3c29fc45492bf99fc250f89414981d122eb759495baeafa3"
+}

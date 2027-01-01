@@ -16,11 +16,13 @@ function nativeName(locale: string): string {
   imports: [LanguageSwitcher, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="border-b border-neutral-100">
-      <div class="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-4 p-4">
+    <header class="bg-brand-400">
+      <div
+        class="relative z-10 [view-transition-name:site-header] mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-4"
+      >
         <a
           routerLink="/"
-          class="py-1 font-semibold text-brand-700"
+          class="py-1 font-bold"
           i18n="Site name, links to the start page|@@app.name"
           >Whistleblowing channel</a
         >

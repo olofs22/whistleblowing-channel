@@ -1,6 +1,7 @@
 //! HTTP interface.
 
 pub mod config;
+mod follow_up;
 mod health;
 mod problem;
 mod reports;
@@ -8,8 +9,10 @@ mod reports;
 use std::sync::Arc;
 
 use application::{
+    follow_up::{FollowUp, ReporterCases},
     health::ReadinessProbe,
-    submit_report::{CaseStore, Clock, ReceiptCodes, SubmitReport},
+    ports::{Clock, ReceiptCodes},
+    submit_report::{CaseStore, SubmitReport},
 };
 use axum::{
     Router,
@@ -22,7 +25,13 @@ use utoipa::OpenApi;
 #[derive(OpenApi)]
 #[openapi(
     info(title = "Whistleblowing channel API", version = "0.1.0"),
-    paths(health::live, health::ready, reports::submit),
+    paths(
+        health::live,
+        health::ready,
+        reports::submit,
+        follow_up::view,
+        follow_up::send_message
+    ),
     tags(
         (name = "health", description = "Service status"),
         (name = "reports", description = "For reporters, without an account")
@@ -30,23 +39,35 @@ use utoipa::OpenApi;
 )]
 pub struct ApiDoc;
 
-pub fn router<P, S, R, C>(probe: Arc<P>, submit_report: Arc<SubmitReport<S, R, C>>) -> Router
+pub fn router<P, S, R, C>(
+    probe: Arc<P>,
+    submit_report: Arc<SubmitReport<S, R, C>>,
+    follow_up: Arc<FollowUp<S, R, C>>,
+) -> Router
 where
     P: ReadinessProbe + 'static,
-    S: CaseStore + 'static,
+    S: CaseStore + ReporterCases + 'static,
     R: ReceiptCodes + 'static,
     C: Clock + 'static,
 {
     let reports = Router::new()
         .route("/api/reports", post(reports::submit::<S, R, C>))
-        .layer(DefaultBodyLimit::max(reports::MAX_BODY_BYTES))
         .with_state(submit_report);
+    let follow_up = Router::new()
+        .route("/api/follow-up", post(follow_up::view::<S, R, C>))
+        .route(
+            "/api/follow-up/messages",
+            post(follow_up::send_message::<S, R, C>),
+        )
+        .with_state(follow_up);
 
     Router::new()
         .route("/api/health/live", get(health::live))
         .route("/api/health/ready", get(health::ready::<P>))
         .with_state(probe)
         .merge(reports)
+        .merge(follow_up)
+        .layer(DefaultBodyLimit::max(reports::MAX_BODY_BYTES))
         .fallback(problem::not_found)
         // Logs method, path, status and latency, but never client addresses or headers (ADR 0005).
         .layer(TraceLayer::new_for_http())
@@ -56,13 +77,20 @@ where
 mod tests {
     use std::sync::Mutex;
 
-    use application::submit_report::{NewCase, PortError, ReceiptCodeHash};
+    use application::{
+        follow_up::{AddedMessage, Message, StoredCase},
+        ports::{PortError, ReceiptCodeHash},
+        submit_report::NewCase,
+    };
     use axum::{
         body::{Body, to_bytes},
         http::{Request, StatusCode, header},
     };
     use chrono::NaiveDate;
-    use domain::receipt_code::ReceiptCode;
+    use domain::{
+        message::{Author, MessageText},
+        receipt_code::ReceiptCode,
+    };
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
@@ -79,7 +107,9 @@ mod tests {
     #[derive(Clone, Default)]
     struct FakeStore {
         cases: Arc<Mutex<Vec<NewCase>>>,
+        messages: Arc<Mutex<Vec<Message>>>,
         broken: bool,
+        full: bool,
     }
 
     impl CaseStore for FakeStore {
@@ -92,17 +122,46 @@ mod tests {
         }
     }
 
+    /// Has one case, with the code of 20 ones.
+    impl ReporterCases for FakeStore {
+        async fn find(&self, code: ReceiptCodeHash) -> Result<Option<StoredCase>, PortError> {
+            if self.broken {
+                return Err(PortError::new("broken"));
+            }
+            Ok((code.0[0] == b'1').then(|| StoredCase {
+                received_on: FakeClock.today(),
+                messages: self.messages.lock().unwrap().clone(),
+            }))
+        }
+        async fn add_message(
+            &self,
+            code: ReceiptCodeHash,
+            message: Message,
+        ) -> Result<AddedMessage, PortError> {
+            if code.0[0] != b'1' {
+                return Ok(AddedMessage::CaseNotFound);
+            }
+            if self.full {
+                return Ok(AddedMessage::CaseFull);
+            }
+            self.messages.lock().unwrap().push(message);
+            Ok(AddedMessage::Added)
+        }
+    }
+
+    #[derive(Clone)]
     struct FakeCodes;
 
     impl ReceiptCodes for FakeCodes {
         fn generate(&self) -> Result<ReceiptCode, PortError> {
             Ok(ReceiptCode::from_random([1; 20]))
         }
-        fn hash(&self, _: &ReceiptCode) -> ReceiptCodeHash {
-            ReceiptCodeHash([7; 32])
+        fn hash(&self, code: &ReceiptCode) -> ReceiptCodeHash {
+            ReceiptCodeHash([code.as_str().as_bytes()[0]; 32])
         }
     }
 
+    #[derive(Clone)]
     struct FakeClock;
 
     impl Clock for FakeClock {
@@ -116,18 +175,22 @@ mod tests {
         store: FakeStore,
         request: Request<Body>,
     ) -> (StatusCode, String, Value) {
-        let submit_report = SubmitReport::new(store, FakeCodes, FakeClock);
-        let response = router(Arc::new(FakeProbe(ready)), Arc::new(submit_report))
-            .oneshot(request)
-            .await
-            .unwrap();
+        let app = router(
+            Arc::new(FakeProbe(ready)),
+            Arc::new(SubmitReport::new(store.clone(), FakeCodes, FakeClock)),
+            Arc::new(FollowUp::new(store, FakeCodes, FakeClock)),
+        );
+        let response = app.oneshot(request).await.unwrap();
         let status = response.status();
-        let content_type = response.headers()[header::CONTENT_TYPE]
-            .to_str()
-            .unwrap()
-            .to_owned();
+        let content_type = response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .map(|value| value.to_str().unwrap().to_owned())
+            .unwrap_or_default();
         let body = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
-        (status, content_type, serde_json::from_slice(&body).unwrap())
+        // An empty body reads as null.
+        let body = serde_json::from_slice(&body).unwrap_or_default();
+        (status, content_type, body)
     }
 
     async fn get_json(ready: bool, path: &str) -> (StatusCode, String, Value) {
@@ -136,7 +199,11 @@ mod tests {
     }
 
     async fn post_report(store: &FakeStore, body: String) -> (StatusCode, String, Value) {
-        let request = Request::post("/api/reports")
+        post_json(store, "/api/reports", body).await
+    }
+
+    async fn post_json(store: &FakeStore, path: &str, body: String) -> (StatusCode, String, Value) {
+        let request = Request::post(path)
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(body))
             .unwrap();
@@ -246,5 +313,107 @@ mod tests {
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(body["code"], "service_unavailable");
         assert!(body.get("receiptCode").is_none());
+    }
+
+    const CODE: &str = "1111-1111-1111-1111-1111";
+
+    #[tokio::test]
+    async fn a_reporter_can_send_a_message_and_see_the_case() {
+        let store = FakeStore::default();
+        store.messages.lock().unwrap().push(Message {
+            author: Author::CaseHandler,
+            sent_on: "2027-01-09".parse().unwrap(),
+            text: MessageText::new("Which warehouse?").unwrap(),
+        });
+        let message = json!({ "receiptCode": CODE, "text": " The old one " }).to_string();
+        let (status, _, body) = post_json(&store, "/api/follow-up/messages", message).await;
+        assert_eq!((status, body), (StatusCode::NO_CONTENT, Value::Null));
+
+        let request = json!({ "receiptCode": CODE }).to_string();
+        let (status, _, body) = post_json(&store, "/api/follow-up", request).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            body,
+            json!({
+                "receivedOn": "2027-01-10",
+                "acknowledgementDue": "2027-01-17",
+                "feedbackDue": "2027-04-17",
+                "messages": [
+                    { "author": "case_handler", "sentOn": "2027-01-09", "text": "Which warehouse?" },
+                    { "author": "reporter", "sentOn": "2027-01-10", "text": "The old one" },
+                ],
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn follow_up_errors_are_problems_and_do_not_repeat_the_request() {
+        let too_long = "secret".repeat(1_000);
+        for (path, body, status, code) in [
+            (
+                "",
+                json!({ "receiptCode": "2222-2222-2222-2222-2222" }),
+                404,
+                "case_not_found",
+            ),
+            (
+                "",
+                json!({ "receiptCode": "secret" }),
+                404,
+                "case_not_found",
+            ),
+            ("", json!({ "secret": 1 }), 400, "invalid_request"),
+            (
+                "/messages",
+                json!({ "receiptCode": "secret", "text": "x" }),
+                404,
+                "case_not_found",
+            ),
+            (
+                "/messages",
+                json!({ "receiptCode": CODE, "text": " " }),
+                422,
+                "message_empty",
+            ),
+            (
+                "/messages",
+                json!({ "receiptCode": CODE, "text": too_long }),
+                422,
+                "message_too_long",
+            ),
+        ] {
+            let store = FakeStore::default();
+            let path = format!("/api/follow-up{path}");
+            let (actual, content_type, problem) = post_json(&store, &path, body.to_string()).await;
+            assert_eq!(actual.as_u16(), status);
+            assert_eq!(content_type, "application/problem+json");
+            assert_eq!(problem["code"], code);
+            assert!(!problem.to_string().contains("secret"));
+            assert!(store.messages.lock().unwrap().is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_full_case_has_its_own_error() {
+        let store = FakeStore {
+            full: true,
+            ..FakeStore::default()
+        };
+        let message = json!({ "receiptCode": CODE, "text": "Hi" }).to_string();
+        let (status, _, body) = post_json(&store, "/api/follow-up/messages", message).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body["code"], "case_full");
+    }
+
+    #[tokio::test]
+    async fn a_storage_failure_is_not_reported_as_a_wrong_code() {
+        let store = FakeStore {
+            broken: true,
+            ..FakeStore::default()
+        };
+        let request = json!({ "receiptCode": CODE }).to_string();
+        let (status, _, body) = post_json(&store, "/api/follow-up", request).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["code"], "service_unavailable");
     }
 }

@@ -82,7 +82,7 @@ export class DeadlineBadge {
     const days = this.daysLeft();
     if (days < 0) return 'bg-danger-100 text-danger-800';
     if (days <= 2) return 'bg-warning-100 text-warning-800';
-    return 'bg-neutral-100 text-neutral-800';
+    return 'bg-brand-100 text-ink';
   });
 }
 ```

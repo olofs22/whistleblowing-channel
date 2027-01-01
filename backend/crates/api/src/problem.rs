@@ -1,5 +1,6 @@
 use axum::{
     Json,
+    extract::rejection::JsonRejection,
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
@@ -57,11 +58,50 @@ impl Problem {
         )
     }
 
+    /// The same answer for a wrong code and for one that cannot be a code.
+    pub fn case_not_found() -> Self {
+        Self::new(StatusCode::NOT_FOUND, "case_not_found", "Case not found")
+    }
+
+    pub fn case_full() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            "case_full",
+            "The case cannot hold more messages from the reporter",
+        )
+    }
+
+    pub fn message_empty() -> Self {
+        Self::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "message_empty",
+            "The message is empty",
+        )
+    }
+
+    pub fn message_too_long() -> Self {
+        Self::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "message_too_long",
+            "The message is too long",
+        )
+    }
+
     fn new(status: StatusCode, code: &'static str, title: &'static str) -> Self {
         Self {
             status: status.as_u16(),
             code,
             title,
+        }
+    }
+}
+
+/// The rejection may quote the request, so it is neither logged nor returned.
+impl From<JsonRejection> for Problem {
+    fn from(rejection: JsonRejection) -> Self {
+        match rejection.status() {
+            StatusCode::PAYLOAD_TOO_LARGE => Self::payload_too_large(),
+            _ => Self::invalid_request(),
         }
     }
 }

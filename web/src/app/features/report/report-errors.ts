@@ -19,14 +19,6 @@ export function submitErrorMessage(error: unknown): string {
   return (typeof code === 'string' && MESSAGES[code]) || SEND_FAILED;
 }
 
-/** The server enforces the same limits. It counts characters, not UTF-16 units. */
-export function lengthError(text: string, max: number): string | undefined {
-  const excess = Array.from(text.trim()).length - max;
-  return excess > 0
-    ? $localize`:@@report.error.tooLong:The text is too long. Characters to remove: ${excess}:excess:.`
-    : undefined;
-}
-
 export function emptyError(text: string): string | undefined {
   return text.trim() ? undefined : EMPTY;
 }

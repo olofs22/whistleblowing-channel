@@ -21,24 +21,36 @@ expect() { # path, status, text in the body
 expect /api/health/live 200 '"status":"ok"'
 expect /api/health/ready 200 '"status":"ok"'
 
-# A submitted report is stored, but not in plain text (ADR 0004).
-status=$(curl -s -m 15 -A "$marker" -o "$body" -w '%{http_code}' -H 'Content-Type: application/json' \
-  -d "{\"whatHappened\":\"$marker\",\"reporterIdentity\":\"$marker\"}" "$base_url/api/reports")
+# Sends a report, and follows it with the receipt code.
+post() { # path, body, expected status
+  local status
+  status=$(curl -s -m 15 -A "$marker" -o "$body" -w '%{http_code}' -H 'Content-Type: application/json' \
+    -d "$2" "$base_url$1")
+  if [[ $status != "$3" ]]; then
+    echo "FAIL $1: expected $3, got $status: $(cat "$body")" >&2
+    exit 1
+  fi
+}
+post /api/reports "{\"whatHappened\":\"$marker\",\"reporterIdentity\":\"$marker\"}" 201
 code=$(sed -nE 's/.*"receiptCode":"([0-9A-Z]{20})".*/\1/p' "$body")
-if [[ $status != 201 || -z $code ]]; then
-  echo "FAIL /api/reports: expected 201 with a receipt code, got $status: $(cat "$body")" >&2
-  exit 1
-fi
+[[ -n $code ]]
+post /api/follow-up/messages "{\"receiptCode\":\"$code\",\"text\":\"$marker\"}" 204
+post /api/follow-up "{\"receiptCode\":\"$code\"}" 200
+grep -q "\"text\":\"$marker\"" "$body"
+post /api/follow-up '{"receiptCode":"00000000000000000000"}' 404
+echo "ok   the receipt code opens the case"
+
+# Nothing confidential is stored in plain text (ADR 0004).
 dump=$(docker compose exec -T db pg_dump -U whistleblowing whistleblowing)
-grep -q 'COPY public.reports' <<<"$dump"
+grep -q 'COPY public.messages' <<<"$dump"
 # Binary columns are dumped as hexadecimal.
 for secret in "$marker" "$code"; do
   if grep -qi -e "$secret" -e "$(printf '%s' "$secret" | od -An -tx1 | tr -d ' \n')" <<<"$dump"; then
-    echo "FAIL the database contains a report or receipt code in plain text" >&2
+    echo "FAIL the database contains a report, message or receipt code in plain text" >&2
     exit 1
   fi
 done
-echo "ok   a report is stored without plain text"
+echo "ok   reports and messages are stored without plain text"
 
 docker compose stop -t 5 db
 expect /api/health/ready 503 '"code":"service_unavailable"'
