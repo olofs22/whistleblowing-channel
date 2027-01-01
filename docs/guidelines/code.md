@@ -27,8 +27,9 @@ pub fn acknowledgement_due(received: NaiveDate) -> NaiveDate {
 }
 
 pub fn feedback_due(received: NaiveDate, acknowledged: Option<NaiveDate>) -> NaiveDate {
-    let start = acknowledged.unwrap_or_else(|| acknowledgement_due(received));
-    start + Months::new(3)
+    // A late acknowledgement gives no extra time (ADR 0012).
+    let latest_start = acknowledgement_due(received);
+    acknowledged.map_or(latest_start, |day| day.min(latest_start)) + Months::new(3)
 }
 ```
 
