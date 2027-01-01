@@ -64,6 +64,11 @@ import { Title } from '../../shared/ui/title';
             <span i18n="@@staff.first">Create my first passkey</span>
           </label>
           <div [hidden]="!enrolling()" class="mt-5">
+            <p class="mb-5" i18n="@@staff.noUsb">
+              You do not need a USB key. You can usually save the passkey on this device, for
+              example with Windows Hello, or on your phone. If your browser asks for a USB key, look
+              for another choice there.
+            </p>
             <label class="font-bold" for="invitation" i18n="@@staff.invite"
               >One-time invitation</label
             >
@@ -170,9 +175,12 @@ export class StaffPage {
       await this.api.invoke(finish, { body: credential.toJSON() });
       await this.api.invoke(session);
       this.signedIn.set(true);
-    } catch {
+    } catch (e) {
+      const rejected = !(e instanceof HttpErrorResponse) || [400, 401].includes(e.status);
       this.error.set(
-        $localize`:@@staff.failed:Sign-in failed. Check your details and try again in a browser that supports passkeys.`,
+        rejected
+          ? $localize`:@@staff.failed:Sign-in failed. Check your details and try again in a browser that supports passkeys.`
+          : $localize`:@@staff.unreachable:The service is not available right now. Try again in a moment.`,
       );
     } finally {
       this.busy.set(false);
