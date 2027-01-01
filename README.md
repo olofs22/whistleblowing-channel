@@ -149,6 +149,8 @@ alone from `web/` with no other submissions in progress. CI runs this separately
    profile to check delivery. Refresh the case to see subsequent messages.
 
 The dashboard checks assignments while visible every 30 seconds and when returning to the tab.
+If a check fails, the cases are hidden. The open case and an unsent reply are kept until a check succeeds,
+and cleared if the session has ended or the assignment is gone.
 Every case read and reply checks access on the server. Sign out on shared devices.
 
 ## Checks
