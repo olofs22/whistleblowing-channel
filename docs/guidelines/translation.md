@@ -35,7 +35,7 @@ Use the same term everywhere.
 | English (code and source text) | Swedish (interface) |
 |--------------------------------|---------------------|
 | report | rapport |
-| reporter | rapporterande person |
+| reporter | rapportör |
 | case | ärende |
 | case handler | handläggare |
 | acknowledgement | bekräftelse |

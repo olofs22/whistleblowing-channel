@@ -362,6 +362,14 @@
         <source>Could not check your session. Reload the page to try again.</source>
         <target>Det gick inte att kontrollera om du är inloggad. Ladda om sidan och försök igen.</target>
       </trans-unit>
+      <trans-unit id="staff.noUsb" datatype="html">
+        <source> You do not need a USB key. You can usually save the passkey on this device, for example with Windows Hello, or on your phone. If your browser asks for a USB key, look for another choice there. </source>
+        <target>Du behöver ingen USB-nyckel. Du kan oftast spara passnyckeln på den här enheten, till exempel med Windows Hello, eller i din mobil. Om webbläsaren frågar efter en USB-nyckel kan du leta efter ett annat alternativ där.</target>
+      </trans-unit>
+      <trans-unit id="staff.unreachable" datatype="html">
+        <source>The service is not available right now. Try again in a moment.</source>
+        <target>Tjänsten är inte tillgänglig just nu. Försök igen om en stund.</target>
+      </trans-unit>
       <trans-unit id="staff.failed" datatype="html">
         <source>Sign-in failed. Check your details and try again in a browser that supports passkeys.</source>
         <target>Det gick inte att logga in. Kontrollera dina uppgifter och försök igen i en webbläsare som stöder passnycklar.</target>
