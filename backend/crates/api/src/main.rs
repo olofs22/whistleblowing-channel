@@ -3,7 +3,7 @@ use std::{env, error::Error, sync::Arc};
 use api::{
     ApiDoc,
     config::{Config, database_url},
-    router,
+    logging, router,
 };
 use application::{follow_up::FollowUp, submit_report::SubmitReport};
 use infrastructure::{
@@ -11,7 +11,7 @@ use infrastructure::{
     receipt_codes::HmacReceiptCodes,
 };
 use tokio::{net::TcpListener, signal};
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::{EnvFilter, util::SubscriberInitExt};
 use utoipa::OpenApi;
 
 #[tokio::main]
@@ -23,11 +23,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .init();
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    logging::subscriber(filter, std::io::stdout).init();
 
     // `api migrate` updates the database schema and exits.
     match command.as_deref() {

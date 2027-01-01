@@ -3,6 +3,7 @@
 pub mod config;
 mod follow_up;
 mod health;
+pub mod logging;
 mod problem;
 mod reports;
 pub mod staff;
