@@ -87,6 +87,16 @@ describe('FollowUpPage', () => {
     expect(alert()).toContain(message);
   });
 
+  // JavaScript trims U+FEFF, but the server does not.
+  it('sends the code without surrounding whitespace', async () => {
+    await write('input', '\uFEFF ABCD-EFGH \uFEFF');
+    await submit();
+    const request = http.expectOne(viewCase.PATH);
+    expect(request.request.body).toEqual({ receiptCode: 'ABCD-EFGH' });
+    request.flush(CASE);
+    await settle();
+  });
+
   it('uses the code that opened the case, even if the field has changed since', async () => {
     await write('input', 'ABCD-EFGH');
     await submit();
