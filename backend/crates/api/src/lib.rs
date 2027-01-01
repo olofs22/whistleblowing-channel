@@ -3,8 +3,10 @@
 pub mod config;
 mod follow_up;
 mod health;
+pub mod logging;
 mod problem;
 mod reports;
+pub mod staff;
 
 use std::sync::Arc;
 
@@ -30,7 +32,9 @@ use utoipa::OpenApi;
         health::ready,
         reports::submit,
         follow_up::view,
-        follow_up::send_message
+        follow_up::send_message,
+        staff::start, staff::finish, staff::session, staff::logout,
+        staff::assigned_cases, staff::handler_case, staff::reply
     ),
     tags(
         (name = "health", description = "Service status"),

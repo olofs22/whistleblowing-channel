@@ -256,10 +256,353 @@
           }
         }
       }
+    },
+    "/api/staff/case": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "handlerCase",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffCase"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/cases": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "assignedCases",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignedCaseList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/finish": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "finish",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Session created"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/logout": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Session revoked"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/reply": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "reply",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Reply sent"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/session": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "session",
+        "responses": {
+          "204": {
+            "description": "Active handler session"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/start": {
+      "post": {
+        "tags": [
+          "staff"
+        ],
+        "operationId": "start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Start"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "WebAuthn creation or request options",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AssignedCase": {
+        "type": "object",
+        "required": [
+          "id",
+          "receivedOn",
+          "acknowledgementDue",
+          "feedbackDue"
+        ],
+        "properties": {
+          "acknowledgementDue": {
+            "type": "string",
+            "format": "date"
+          },
+          "feedbackDue": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "AssignedCaseList": {
+        "type": "object",
+        "required": [
+          "cases",
+          "damaged"
+        ],
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssignedCase"
+            },
+            "description": "Oldest first."
+          },
+          "damaged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of assigned cases whose stored data is damaged. They cannot be opened."
+          }
+        }
+      },
       "CaseMessage": {
         "type": "object",
         "required": [
@@ -279,6 +622,18 @@
             "type": "string"
           }
         }
+      },
+      "CaseRequest": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "HealthStatus": {
         "type": "object",
@@ -319,6 +674,24 @@
             "type": "string"
           }
         }
+      },
+      "ReplyRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
       },
       "ReporterCase": {
         "type": "object",
@@ -376,6 +749,57 @@
         "enum": [
           "ok"
         ]
+      },
+      "StaffCase": {
+        "type": "object",
+        "required": [
+          "dates",
+          "whatHappened",
+          "messages"
+        ],
+        "properties": {
+          "dates": {
+            "$ref": "#/components/schemas/AssignedCase"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseMessage"
+            }
+          },
+          "reporterIdentity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whatHappened": {
+            "type": "string"
+          },
+          "whereAndWhen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Start": {
+        "type": "object",
+        "required": [
+          "account"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "invitation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "SubmitReportRequest": {
         "type": "object",

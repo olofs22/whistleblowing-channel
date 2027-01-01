@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id FROM staff_sessions s JOIN staff_accounts a ON a.id = s.account_id\n                      WHERE s.token_hash = $1 AND s.expires_at > statement_timestamp()\n                      AND a.enabled AND a.role = 'handler'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "staff_accounts",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9a4fdd1049c1b761edc79a473382a450fe64c7bf74dfdd5a68963e5e340314de"
+}

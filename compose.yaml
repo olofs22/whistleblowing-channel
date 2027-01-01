@@ -33,6 +33,7 @@ services:
     build: backend
     environment:
       BIND_ADDRESS: 0.0.0.0:3000
+      STAFF_ORIGIN: ${STAFF_ORIGIN:-http://localhost:8080}
       DATABASE_URL: postgres://whistleblowing:${POSTGRES_PASSWORD}@db/whistleblowing
       MASTER_KEY: ${MASTER_KEY:?Set MASTER_KEY in .env, see .env.example}
       RECEIPT_CODE_KEY: ${RECEIPT_CODE_KEY:?Set RECEIPT_CODE_KEY in .env, see .env.example}

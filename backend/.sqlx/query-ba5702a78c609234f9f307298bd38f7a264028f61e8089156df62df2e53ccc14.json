@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id FROM staff_accounts a JOIN staff_invitations i ON i.account_id = a.id\n                 WHERE a.id = $1 AND a.enabled AND a.role = 'handler'\n                   AND i.token_hash = $2 AND i.expires_at > statement_timestamp()\n                   AND NOT EXISTS (SELECT 1 FROM staff_passkeys WHERE account_id = a.id)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "staff_accounts",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ba5702a78c609234f9f307298bd38f7a264028f61e8089156df62df2e53ccc14"
+}

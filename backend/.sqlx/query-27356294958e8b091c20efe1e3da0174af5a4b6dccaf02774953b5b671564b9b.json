@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.role, a.id AS actor, x.account_id AS assigned_to, x.case_id AS assigned_case,\n                    c.id, c.receipt_code_hash, k.encrypted_key AS \"encrypted_key?\",\n                    CASE WHEN c.received_on BETWEEN '1900-01-01' AND '9999-12-31'\n                         THEN c.received_on END AS \"received_on?\"\n             FROM staff_sessions s JOIN staff_accounts a ON a.id=s.account_id\n             JOIN case_assignments x ON x.account_id=a.id JOIN cases c ON c.id=x.case_id\n             LEFT JOIN case_keys k ON k.case_id=c.id\n             WHERE s.token_hash=$1 AND s.expires_at>statement_timestamp() AND a.enabled\n             ORDER BY c.received_on, c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "role",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "staff_accounts",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "actor",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "staff_accounts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "assigned_to",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "case_assignments",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "assigned_case",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "case_assignments",
+            "name": "case_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "cases",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "receipt_code_hash",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "cases",
+            "name": "receipt_code_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "encrypted_key?",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "case_keys",
+            "name": "encrypted_key"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "received_on?",
+        "type_info": "Date",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "27356294958e8b091c20efe1e3da0174af5a4b6dccaf02774953b5b671564b9b"
+}

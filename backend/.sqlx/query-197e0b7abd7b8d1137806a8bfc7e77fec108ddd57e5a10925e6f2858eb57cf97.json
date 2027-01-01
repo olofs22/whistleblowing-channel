@@ -1,0 +1,137 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.role, x.account_id AS assigned_to, a.id AS actor, x.case_id AS assigned_case,\n                      c.received_on, c.receipt_code_hash, k.encrypted_key,\n                      r.what_happened, r.where_and_when, r.reporter_identity\n               FROM staff_sessions s\n               JOIN staff_accounts a ON a.id = s.account_id\n               JOIN case_assignments x ON x.account_id = a.id\n               JOIN cases c ON c.id = x.case_id\n               JOIN case_keys k ON k.case_id = c.id\n               JOIN reports r ON r.case_id = c.id\n               WHERE s.token_hash = $1 AND s.expires_at > statement_timestamp()\n                 AND a.enabled AND c.id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "role",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "staff_accounts",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "assigned_to",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "case_assignments",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "actor",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "staff_accounts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "assigned_case",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "case_assignments",
+            "name": "case_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "received_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "cases",
+            "name": "received_on"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "receipt_code_hash",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "cases",
+            "name": "receipt_code_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "encrypted_key",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "case_keys",
+            "name": "encrypted_key"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "what_happened",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "reports",
+            "name": "what_happened"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "where_and_when",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "reports",
+            "name": "where_and_when"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "reporter_identity",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "reports",
+            "name": "reporter_identity"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "197e0b7abd7b8d1137806a8bfc7e77fec108ddd57e5a10925e6f2858eb57cf97"
+}
