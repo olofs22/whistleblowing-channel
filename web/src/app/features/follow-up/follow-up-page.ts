@@ -105,14 +105,14 @@ export class FollowUpPage implements UnsavedWork {
 
   protected async open(): Promise<void> {
     if (this.busy()) return;
-    if (!this.code().trim()) {
+    const code = this.code().trim();
+    if (!code) {
       this.codeError.set($localize`:@@followUp.error.noCode:Enter your receipt code.`);
       return;
     }
     this.codeError.set(undefined);
     this.busy.set(true);
     try {
-      const code = this.code();
       this.openCase.set(await this.load(code));
       this.caseCode = code;
       this.focusHeading();
@@ -126,9 +126,10 @@ export class FollowUpPage implements UnsavedWork {
   protected async send(): Promise<void> {
     if (this.busy()) return;
     this.sentNotice.set('');
+    const text = this.message().trim();
     this.messageError.set(
-      this.message().trim()
-        ? lengthError(this.message(), 5_000)
+      text
+        ? lengthError(text, 5_000)
         : $localize`:@@followUp.error.noMessage:Write a message first.`,
     );
     if (this.messageError()) return;
@@ -136,7 +137,7 @@ export class FollowUpPage implements UnsavedWork {
     this.busy.set(true);
     try {
       await this.api.invoke(sendMessage, {
-        body: { receiptCode: this.caseCode, text: this.message() },
+        body: { receiptCode: this.caseCode, text },
       });
       this.message.set('');
       this.sentNotice.set($localize`:@@followUp.message.sent:Your message has been sent.`);

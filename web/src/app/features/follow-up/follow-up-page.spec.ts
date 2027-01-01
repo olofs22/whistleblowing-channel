@@ -87,6 +87,16 @@ describe('FollowUpPage', () => {
     expect(alert()).toContain(message);
   });
 
+  // JavaScript trims U+FEFF, but the server does not.
+  it('sends the code without surrounding whitespace', async () => {
+    await write('input', '\uFEFF ABCD-EFGH \uFEFF');
+    await submit();
+    const request = http.expectOne(viewCase.PATH);
+    expect(request.request.body).toEqual({ receiptCode: 'ABCD-EFGH' });
+    request.flush(CASE);
+    await settle();
+  });
+
   it('uses the code that opened the case, even if the field has changed since', async () => {
     await write('input', 'ABCD-EFGH');
     await submit();
@@ -117,6 +127,17 @@ describe('FollowUpPage', () => {
     expect(page.querySelectorAll('ol li')).toHaveLength(2);
     expect(page.querySelector('[role=status]')?.textContent).toContain('has been sent');
     expect(fixture.componentInstance.hasUnsavedWork()).toBe(false);
+  });
+
+  // JavaScript trims U+FEFF, but the server does not.
+  it('sends the message without surrounding whitespace, like the length check', async () => {
+    await openCase();
+    await write('textarea', '\uFEFF \n' + 'a'.repeat(5_000) + '\n \uFEFF');
+    await submit();
+    const request = http.expectOne(sendMessage.PATH);
+    expect(request.request.body).toEqual({ receiptCode: 'ABCD-EFGH', text: 'a'.repeat(5_000) });
+    request.flush(null, { status: 503, statusText: 'Error' });
+    await settle();
   });
 
   it('does not call a sent message a failure when the case cannot be refreshed', async () => {
