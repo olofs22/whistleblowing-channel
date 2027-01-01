@@ -232,7 +232,7 @@ export class ReportPage implements UnsavedWork {
     try {
       const { receiptCode } = await this.api.invoke(submitReport, {
         body: {
-          whatHappened: this.whatHappened(),
+          whatHappened: this.whatHappened().trim(),
           whereAndWhen: this.whereAndWhen().trim() || null,
           reporterIdentity: this.reporterIdentity().trim() || null,
         },

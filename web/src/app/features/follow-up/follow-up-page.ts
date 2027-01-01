@@ -126,9 +126,10 @@ export class FollowUpPage implements UnsavedWork {
   protected async send(): Promise<void> {
     if (this.busy()) return;
     this.sentNotice.set('');
+    const text = this.message().trim();
     this.messageError.set(
-      this.message().trim()
-        ? lengthError(this.message(), 5_000)
+      text
+        ? lengthError(text, 5_000)
         : $localize`:@@followUp.error.noMessage:Write a message first.`,
     );
     if (this.messageError()) return;
@@ -136,7 +137,7 @@ export class FollowUpPage implements UnsavedWork {
     this.busy.set(true);
     try {
       await this.api.invoke(sendMessage, {
-        body: { receiptCode: this.caseCode, text: this.message() },
+        body: { receiptCode: this.caseCode, text },
       });
       this.message.set('');
       this.sentNotice.set($localize`:@@followUp.message.sent:Your message has been sent.`);

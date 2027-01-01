@@ -40,8 +40,8 @@ describe('ReportPage', () => {
     await fixture.whenStable();
   }
 
-  async function goToReview(): Promise<void> {
-    await write('Bribes');
+  async function goToReview(text = 'Bribes'): Promise<void> {
+    await write(text);
     await press('Continue');
     await press('Continue');
     await press('Continue');
@@ -92,6 +92,16 @@ describe('ReportPage', () => {
     expect(page.querySelector('[data-testid=receipt-code]')?.textContent).toBe(
       'ABCD-EFGH-JKMN-PQRS-TVWX',
     );
+  });
+
+  // JavaScript trims U+FEFF, but the server does not.
+  it('sends the report without surrounding whitespace, like the length check', async () => {
+    await goToReview('\uFEFF \n' + 'a'.repeat(20_000) + '\n \uFEFF');
+    await press('Send the report');
+    const request = http.expectOne(submitReport.PATH);
+    expect(request.request.body).toMatchObject({ whatHappened: 'a'.repeat(20_000) });
+    request.flush({ receiptCode: 'ABCDEFGHJKMNPQRSTVWX' });
+    await settle();
   });
 
   it('counts the work as unsaved until the code has been saved', async () => {
