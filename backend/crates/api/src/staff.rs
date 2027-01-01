@@ -1,7 +1,8 @@
-use crate::follow_up::CaseMessage;
+use crate::follow_up::{CaseMessage, Deadlines, MessageKind};
 use crate::problem::Problem;
 use application::{
-    handler::{AssignedCases, HandlerCases, SessionHash},
+    follow_up::AddedMessage,
+    handler::{AssignedCases, HandlerCases, SessionHash, by_deadline},
     ports::{Clock, PortError},
 };
 use axum::{
@@ -13,7 +14,7 @@ use axum::{
 };
 use chrono::NaiveDate;
 use domain::{
-    deadlines,
+    deadlines::{CaseDates, CaseDeadlines},
     message::{InvalidMessage, MessageText},
 };
 use infrastructure::passkeys::{AuthError, CHALLENGE_SECONDS, Passkeys, SESSION_SECONDS};
@@ -22,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 const CHALLENGE: &str = "__Host-staff-challenge";
 const SESSION: &str = "__Host-staff-session";
@@ -190,30 +192,33 @@ async fn verified(auth: &Passkeys, headers: &HeaderMap) -> Result<SessionHash, P
 pub struct AssignedCase {
     id: String,
     received_on: NaiveDate,
-    acknowledgement_due: NaiveDate,
-    feedback_due: NaiveDate,
+    deadlines: Deadlines,
+}
+
+impl AssignedCase {
+    fn new(id: Uuid, dates: CaseDates, deadlines: CaseDeadlines) -> Self {
+        Self {
+            id: id.to_string(),
+            received_on: dates.received,
+            deadlines: deadlines.into(),
+        }
+    }
 }
 
 #[derive(Serialize, ToSchema)]
 pub struct AssignedCaseList {
-    /// Oldest first.
+    /// The nearest open deadline first.
     cases: Vec<AssignedCase>,
     /// IDs of assigned cases whose stored data is damaged. They cannot be opened.
     damaged: Vec<String>,
 }
 
-impl From<AssignedCases> for AssignedCaseList {
-    fn from(list: AssignedCases) -> Self {
+impl AssignedCaseList {
+    fn new(list: AssignedCases, today: NaiveDate) -> Self {
         Self {
-            cases: list
-                .readable
+            cases: by_deadline(list.readable, today)
                 .into_iter()
-                .map(|(id, received_on)| AssignedCase {
-                    id: id.to_string(),
-                    received_on,
-                    acknowledgement_due: deadlines::acknowledgement_due(received_on),
-                    feedback_due: deadlines::feedback_due(received_on, None),
-                })
+                .map(|(id, dates, deadlines)| AssignedCase::new(id, dates, deadlines))
                 .collect(),
             damaged: list
                 .damaged
@@ -247,6 +252,7 @@ pub struct StaffCase {
 #[serde(deny_unknown_fields)]
 pub struct ReplyRequest {
     id: String,
+    kind: MessageKind,
     #[schema(min_length = 1, max_length = 5000)]
     text: String,
 }
@@ -259,7 +265,7 @@ pub async fn assigned_cases(
 ) -> Result<Json<AssignedCaseList>, Problem> {
     let session = verified(&auth, &headers).await?;
     let list = store.assigned(&session).await.map_err(store_failed)?;
-    Ok(Json(list.into()))
+    Ok(Json(AssignedCaseList::new(list, SystemClock.today())))
 }
 
 #[utoipa::path(post,path="/api/staff/case",tag="staff",operation_id="handlerCase",request_body=CaseRequest,
@@ -277,12 +283,7 @@ pub async fn handler_case(
         .map_err(store_failed)?
         .ok_or_else(Problem::case_not_found)?;
     Ok(Json(StaffCase {
-        dates: AssignedCase {
-            id: id.to_string(),
-            received_on: view.received_on,
-            acknowledgement_due: view.acknowledgement_due,
-            feedback_due: view.feedback_due,
-        },
+        dates: AssignedCase::new(id, view.dates, view.dates.deadlines(SystemClock.today())),
         what_happened: view.report.what_happened().to_owned(),
         where_and_when: view.report.where_and_when().map(str::to_owned),
         reporter_identity: view.report.reporter_identity().map(str::to_owned),
@@ -291,7 +292,7 @@ pub async fn handler_case(
 }
 
 #[utoipa::path(post,path="/api/staff/reply",tag="staff",request_body=ReplyRequest,
- responses((status=204,description="Reply sent"),(status=401,body=Problem),(status=404,body=Problem),(status=422,body=Problem),(status=503,body=Problem)))]
+ responses((status=204,description="Reply sent"),(status=401,body=Problem),(status=404,body=Problem),(status=409,body=Problem),(status=422,body=Problem),(status=503,body=Problem)))]
 pub async fn reply(
     State((auth, store)): State<Dashboard>,
     headers: HeaderMap,
@@ -304,14 +305,22 @@ pub async fn reply(
         InvalidMessage::Empty => Problem::message_empty(),
         InvalidMessage::TooLong => Problem::message_too_long(),
     })?;
-    if !store
-        .reply(&session, id, text, SystemClock.today())
+    let result = store
+        .reply(&session, id, input.kind.into(), text, SystemClock.today())
         .await
-        .map_err(store_failed)?
-    {
-        return Err(Problem::case_not_found());
+        .map_err(store_failed)?;
+    reply_answer(result)
+}
+
+fn reply_answer(result: AddedMessage) -> Result<StatusCode, Problem> {
+    match result {
+        AddedMessage::Added => Ok(StatusCode::NO_CONTENT),
+        AddedMessage::CaseNotFound => Err(Problem::case_not_found()),
+        AddedMessage::AlreadyAcknowledged => Err(Problem::already_acknowledged()),
+        AddedMessage::CaseFull => Err(store_failed(PortError::new(
+            "a reply was taken for a message from the reporter",
+        ))),
     }
-    Ok(StatusCode::NO_CONTENT)
 }
 
 #[cfg(test)]
@@ -337,17 +346,35 @@ mod tests {
     }
 
     #[test]
+    fn a_second_acknowledgement_is_a_conflict_and_not_a_failure() {
+        let status = |result| match reply_answer(result) {
+            Ok(status) => status,
+            Err(problem) => problem.into_response().status(),
+        };
+        assert_eq!(status(AddedMessage::Added), StatusCode::NO_CONTENT);
+        assert_eq!(status(AddedMessage::CaseNotFound), StatusCode::NOT_FOUND);
+        assert_eq!(
+            status(AddedMessage::AlreadyAcknowledged),
+            StatusCode::CONFLICT
+        );
+    }
+
+    #[test]
     fn a_damaged_case_is_listed_without_dates_and_logged() {
         let id = "00000000-0000-0000-0000-000000000001";
         let logs = capture("info", || {
-            let list: AssignedCaseList = AssignedCases {
-                readable: vec![(
-                    "00000000-0000-0000-0000-000000000002".parse().unwrap(),
-                    "2027-01-10".parse().unwrap(),
-                )],
-                damaged: vec![(id.parse().unwrap(), PortError::new("wrong key"))],
-            }
-            .into();
+            let dates = CaseDates {
+                received: "2027-01-10".parse().unwrap(),
+                acknowledged: None,
+                feedback: None,
+            };
+            let list = AssignedCaseList::new(
+                AssignedCases {
+                    readable: vec![(Uuid::from_u128(2), dates)],
+                    damaged: vec![(id.parse().unwrap(), PortError::new("wrong key"))],
+                },
+                dates.received,
+            );
             assert_eq!(list.cases.len(), 1);
             assert_eq!(list.damaged, [id]);
         });

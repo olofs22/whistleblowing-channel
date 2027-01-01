@@ -10,7 +10,7 @@ use application::{
     submit_report::{CaseStore, NewCase},
 };
 use domain::{
-    message::{Author, MAX_REPORTER_MESSAGES, MessageText},
+    message::{Author, MAX_REPORTER_MESSAGES, MessageKind, MessageText},
     report::Report,
 };
 use infrastructure::{
@@ -125,6 +125,7 @@ async fn deleting_a_case_deletes_its_key_and_report(pool: PgPool) {
 fn message(author: Author, text: &str) -> Message {
     Message {
         author,
+        kind: MessageKind::Message,
         sent_on: "2027-01-15".parse().unwrap(),
         text: MessageText::new(text).unwrap(),
     }
@@ -342,8 +343,7 @@ async fn only_the_assigned_handler_can_open_a_report(pool: PgPool) {
 
     let view = store.read_case(&handler, id).await.unwrap().unwrap();
     assert!(view.report == report);
-    assert_eq!(view.acknowledgement_due.to_string(), "2027-01-17");
-    assert_eq!(view.feedback_due.to_string(), "2027-04-17");
+    assert_eq!(view.dates.received.to_string(), "2027-01-10");
     let other_view = store.read_case(&colleague, other).await.unwrap().unwrap();
     assert!(other_view.report.reporter_identity().is_none());
     assert!(other_view.report.where_and_when().is_none());
@@ -486,18 +486,26 @@ async fn dashboard_and_replies_require_a_current_assignment(pool: PgPool) {
     assert!(assigned.damaged.is_empty());
     assert!(store.assigned(&admin).await.unwrap().readable.is_empty());
     for denied in [&admin, &colleague, &SessionHash([0; 32])] {
-        assert!(!store.reply(denied, id, text(), today).await.unwrap());
+        for kind in [
+            MessageKind::Message,
+            MessageKind::Acknowledgement,
+            MessageKind::Feedback,
+        ] {
+            let sent = store.reply(denied, id, kind, text(), today).await;
+            assert_eq!(sent.unwrap(), AddedMessage::CaseNotFound);
+        }
     }
     let from_reporter = Message {
         author: Author::Reporter,
+        kind: MessageKind::Message,
         sent_on: today,
         text: MessageText::new("Additional details").unwrap(),
     };
     let (a, b) = tokio::join!(
-        store.reply(&handler, id, text(), today),
+        store.reply(&handler, id, MessageKind::Message, text(), today),
         store.add_message(ReceiptCodeHash([1; 32]), from_reporter)
     );
-    assert!(a.unwrap());
+    assert_eq!(a.unwrap(), AddedMessage::Added);
     assert_eq!(b.unwrap(), AddedMessage::Added);
     let view = store.read_case(&handler, id).await.unwrap().unwrap();
     assert_eq!(view.messages.len(), 2);
@@ -515,7 +523,10 @@ async fn dashboard_and_replies_require_a_current_assignment(pool: PgPool) {
         .await
         .unwrap();
     assert!(store.assigned(&handler).await.unwrap().readable.is_empty());
-    assert!(!store.reply(&handler, id, text(), today).await.unwrap());
+    let sent = store
+        .reply(&handler, id, MessageKind::Message, text(), today)
+        .await;
+    assert_eq!(sent.unwrap(), AddedMessage::CaseNotFound);
     assert!(
         store
             .find(ReceiptCodeHash([2; 32]))
@@ -525,4 +536,150 @@ async fn dashboard_and_replies_require_a_current_assignment(pool: PgPool) {
             .messages
             .is_empty()
     );
+}
+
+async fn assigned_case(pool: &PgPool) -> (EncryptedCaseStore, Uuid, SessionHash) {
+    let store = EncryptedCaseStore::new(Database::from(pool.clone()), master_key());
+    let report = Report::new("Bribes", None, None).unwrap();
+    store.create(case(1, report)).await.unwrap();
+    let id = stored_report(pool).await.0;
+    let session = staff_session(pool, "handler", 1, id).await;
+    (store, id, session)
+}
+
+#[sqlx::test]
+async fn acknowledgement_and_feedback_are_seen_by_both_sides(pool: PgPool) {
+    let (store, id, session) = assigned_case(&pool).await;
+    for (kind, day) in [
+        (MessageKind::Message, "2027-01-11"),
+        (MessageKind::Acknowledgement, "2027-01-12"),
+        (MessageKind::Feedback, "2027-02-01"),
+        (MessageKind::Feedback, "2027-03-01"),
+    ] {
+        let text = MessageText::new("Hi").unwrap();
+        let sent = store
+            .reply(&session, id, kind, text, day.parse().unwrap())
+            .await;
+        assert_eq!(sent.unwrap(), AddedMessage::Added);
+    }
+
+    let view = store.read_case(&session, id).await.unwrap().unwrap();
+    assert_eq!(view.dates.acknowledged, "2027-01-12".parse().ok());
+    assert_eq!(view.dates.feedback, "2027-02-01".parse().ok());
+    let assigned = store.assigned(&session).await.unwrap();
+    assert_eq!(assigned.readable, [(id, view.dates)]);
+    let reporter = store.find(ReceiptCodeHash([1; 32])).await.unwrap().unwrap();
+    assert_eq!(reporter.messages, view.messages);
+}
+
+#[sqlx::test]
+async fn simultaneous_acknowledgements_leave_one(pool: PgPool) {
+    let (store, id, session) = assigned_case(&pool).await;
+    let acknowledge = || {
+        let (store, session) = (store.clone(), SessionHash(session.0));
+        tokio::spawn(async move {
+            let text = MessageText::new("We have received your report").unwrap();
+            let today = "2027-01-12".parse().unwrap();
+            store
+                .reply(&session, id, MessageKind::Acknowledgement, text, today)
+                .await
+        })
+    };
+    let sending: Vec<_> = (0..5).map(|_| acknowledge()).collect();
+    let mut added = 0;
+    for task in sending {
+        match task.await.unwrap().unwrap() {
+            AddedMessage::Added => added += 1,
+            other => assert_eq!(other, AddedMessage::AlreadyAcknowledged),
+        }
+    }
+    assert_eq!(added, 1);
+    let view = store.read_case(&session, id).await.unwrap().unwrap();
+    assert_eq!(view.messages.len(), 1);
+
+    // The database refuses a second one by itself, and one from the reporter.
+    for (number, author) in [(8, "case_handler"), (9, "reporter")] {
+        let stored = sqlx::query(
+            "INSERT INTO messages (case_id, number, author, kind, sent_on, body)
+             VALUES ($1, $2, $3, 'acknowledgement', '2027-01-12', '')",
+        )
+        .bind(id)
+        .bind(number)
+        .bind(author)
+        .execute(&pool)
+        .await;
+        assert!(stored.is_err(), "{author}");
+    }
+}
+
+#[sqlx::test]
+async fn a_changed_kind_or_date_is_damage_and_not_a_false_status(pool: PgPool) {
+    let (store, id, session) = assigned_case(&pool).await;
+    for kind in [MessageKind::Message, MessageKind::Feedback] {
+        let text = MessageText::new("Hi").unwrap();
+        let today = "2027-01-12".parse().unwrap();
+        store.reply(&session, id, kind, text, today).await.unwrap();
+    }
+    for (change, undo) in [
+        (
+            "UPDATE messages SET kind = 'acknowledgement' WHERE number = 1",
+            "UPDATE messages SET kind = 'message' WHERE number = 1",
+        ),
+        (
+            "UPDATE messages SET sent_on = 'infinity' WHERE number = 2",
+            "UPDATE messages SET sent_on = '2027-01-12' WHERE number = 2",
+        ),
+        (
+            "UPDATE messages SET sent_on = sent_on - 1 WHERE number = 2",
+            "UPDATE messages SET sent_on = sent_on + 1 WHERE number = 2",
+        ),
+    ] {
+        sqlx::query(change).execute(&pool).await.unwrap();
+        let assigned = store.assigned(&session).await.unwrap();
+        assert!(assigned.readable.is_empty(), "{change}");
+        assert_eq!(assigned.damaged[0].0, id, "{change}");
+        sqlx::query(undo).execute(&pool).await.unwrap();
+        assert_eq!(store.assigned(&session).await.unwrap().readable.len(), 1);
+    }
+}
+
+/// Without the acknowledgement, the deadline for feedback would be later, and late feedback could look like it was in time.
+#[sqlx::test]
+async fn a_hidden_acknowledgement_is_damage_everywhere(pool: PgPool) {
+    let (store, id, session) = assigned_case(&pool).await;
+    for (kind, day) in [
+        (MessageKind::Acknowledgement, "2027-01-10"),
+        (MessageKind::Feedback, "2027-04-15"),
+    ] {
+        let text = MessageText::new("Hi").unwrap();
+        store
+            .reply(&session, id, kind, text, day.parse().unwrap())
+            .await
+            .unwrap();
+    }
+    for change in [
+        "UPDATE messages SET kind = 'message' WHERE number = 1",
+        "DELETE FROM messages WHERE number = 1",
+    ] {
+        sqlx::query(change).execute(&pool).await.unwrap();
+        let assigned = store.assigned(&session).await.unwrap();
+        assert!(assigned.readable.is_empty(), "{change}");
+        assert_eq!(assigned.damaged[0].0, id);
+        assert!(store.read_case(&session, id).await.is_err(), "{change}");
+        assert!(store.find(ReceiptCodeHash([1; 32])).await.is_err());
+    }
+}
+
+/// Messages from before kinds existed were stored without one.
+#[sqlx::test]
+async fn messages_without_a_kind_are_ordinary_messages(pool: PgPool) {
+    let store = store_with_cases(&pool).await;
+    let code = ReceiptCodeHash([1; 32]);
+    let sent = message(Author::CaseHandler, "Hi");
+    store.add_message(code, sent.clone()).await.unwrap();
+    sqlx::query("UPDATE messages SET kind = DEFAULT")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(store.find(code).await.unwrap().unwrap().messages, [sent]);
 }

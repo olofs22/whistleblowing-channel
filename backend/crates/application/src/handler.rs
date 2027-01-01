@@ -3,10 +3,17 @@
 use std::future::Future;
 
 use chrono::NaiveDate;
-use domain::{deadlines, message::MessageText, report::Report};
+use domain::{
+    deadlines::{CaseDates, CaseDeadlines},
+    message::{MessageKind, MessageText},
+    report::Report,
+};
 use uuid::Uuid;
 
-use crate::{follow_up::Message, ports::PortError};
+use crate::{
+    follow_up::{AddedMessage, Message},
+    ports::PortError,
+};
 
 /// Digest of an opaque session token. Never accept this digest from a client.
 pub struct SessionHash(pub [u8; 32]);
@@ -14,33 +21,49 @@ pub struct SessionHash(pub [u8; 32]);
 pub struct HandlerCase {
     pub report: Report,
     pub messages: Vec<Message>,
-    pub received_on: NaiveDate,
-    pub acknowledgement_due: NaiveDate,
-    pub feedback_due: NaiveDate,
+    pub dates: CaseDates,
 }
 
 /// The cases assigned to a handler.
 pub struct AssignedCases {
-    /// Oldest first.
-    pub readable: Vec<(Uuid, NaiveDate)>,
+    pub readable: Vec<(Uuid, CaseDates)>,
     /// Cases that failed the integrity check. They have no date, because a changed date gives a false deadline.
     pub damaged: Vec<(Uuid, PortError)>,
 }
 
+/// The nearest open deadline first, and cases without one last. Within the same day, the oldest case first.
+pub fn by_deadline(
+    cases: Vec<(Uuid, CaseDates)>,
+    today: NaiveDate,
+) -> Vec<(Uuid, CaseDates, CaseDeadlines)> {
+    let mut cases: Vec<_> = cases
+        .into_iter()
+        .map(|(id, dates)| (id, dates, dates.deadlines(today)))
+        .collect();
+    cases.sort_by_key(|(id, dates, deadlines)| {
+        let next = deadlines.next_due();
+        (next.is_none(), next, dates.received, *id)
+    });
+    cases
+}
+
 pub trait HandlerCases: Send + Sync {
-    /// Checks the integrity of every date. A damaged case must not hide the others.
+    /// Checks the integrity of every date, and of the messages, which decide the deadlines. A damaged case must not hide the others.
     fn assigned(
         &self,
         session: &SessionHash,
     ) -> impl Future<Output = Result<AssignedCases, PortError>> + Send;
 
+    /// A denied reply and an unknown case both return `CaseNotFound`. Must allow one acknowledgement at most, also for
+    /// simultaneous replies.
     fn reply(
         &self,
         session: &SessionHash,
         case_id: Uuid,
+        kind: MessageKind,
         text: MessageText,
         today: NaiveDate,
-    ) -> impl Future<Output = Result<bool, PortError>> + Send;
+    ) -> impl Future<Output = Result<AddedMessage, PortError>> + Send;
 
     /// Check the live session and assignment together on every read.
     /// A denied read and an unknown case both return None.
@@ -68,28 +91,43 @@ impl CaseAccess {
     pub fn open<T>(
         self,
         requested_case: Uuid,
-        decrypt: impl FnOnce() -> Result<(NaiveDate, Report, T), PortError>,
-    ) -> Result<Option<(HandlerCase, T)>, PortError> {
+        decrypt: impl FnOnce() -> Result<T, PortError>,
+    ) -> Result<Option<T>, PortError> {
         if !self.allows(requested_case) {
             return Ok(None);
         }
-        let (received_on, report, key) = decrypt()?;
-        Ok(Some((
-            HandlerCase {
-                report,
-                messages: Vec::new(),
-                received_on,
-                acknowledgement_due: deadlines::acknowledgement_due(received_on),
-                feedback_due: deadlines::feedback_due(received_on, None),
-            },
-            key,
-        )))
+        decrypt().map(Some)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cases_are_sorted_by_the_nearest_open_deadline() {
+        let day = |text: &str| text.parse::<NaiveDate>().unwrap();
+        let case = |id, received, acknowledged: Option<&str>, feedback: Option<&str>| {
+            let dates = CaseDates {
+                received: day(received),
+                acknowledged: acknowledged.map(day),
+                feedback: feedback.map(day),
+            };
+            (Uuid::from_u128(id), dates)
+        };
+        let done = Some("2027-01-02");
+        let sorted = by_deadline(
+            vec![
+                case(1, "2027-01-01", done, done),
+                case(2, "2027-01-01", done, None),
+                case(3, "2027-01-20", None, None),
+                case(4, "2027-01-10", None, done),
+            ],
+            day("2027-01-21"),
+        );
+        let ids: Vec<_> = sorted.iter().map(|(id, ..)| id.as_u128()).collect();
+        assert_eq!(ids, [4, 3, 2, 1]);
+    }
 
     #[test]
     fn denied_reads_never_decrypt() {

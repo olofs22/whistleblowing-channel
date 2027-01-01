@@ -26,7 +26,7 @@ See [ADR 0004](../adr/0004-encryption.md).
 
 | Threat | Mitigation | Residual risk |
 |--------|------------|---------------|
-| Stolen database dump | Encrypted content, master key outside the database | Metadata: dates, status, the length of each text, and the order of reports within a day |
+| Stolen database dump | Encrypted content, master key outside the database | Metadata: dates, the sender and kind of each message, the length of each text, and the order of reports within a day |
 | Guessed receipt code | 100 bits of randomness, rate limiting | A stolen code shows the dates and messages of the case, but not the report |
 | Flooded case | At most 200 messages from the reporter per case, rate limiting | Many cases can still be created over time |
 | The accused person is an administrator | Per-case access, conflicts of interest block access | Anyone with operational access |
@@ -39,7 +39,7 @@ See [ADR 0004](../adr/0004-encryption.md).
 - Encryption does not hide length: the length of a ciphertext reveals the length of the text.
 - Only dates are stored, but the way the database stores rows can still reveal the order of reports within a day.
 - Someone who can write to the database can delete the last messages of a case without a trace, until there is an audit log
-  (ADR 0008). Changed, moved and re-attributed messages are noticed, and so are changed dates.
+  (ADR 0008). Changed, moved and re-attributed messages are noticed, and so are changed dates and kinds.
 - **Before public hosting:** behind an HTTPS proxy, every visitor seems to have the proxy's address and shares one rate
   limit. nginx must then read the real address with `real_ip`, trust only that proxy, and still never log addresses.
 
@@ -47,7 +47,7 @@ See [ADR 0004](../adr/0004-encryption.md).
 Rust 1.101.0 · axum 0.8.9 · sqlx 0.9.1 · utoipa 6.0.0 · argon2 0.6.0 · chacha20poly1305 0.11.0 ·
 webauthn-rs 0.6.3 · Angular 22.3.4 · Tailwind 4.3
 
-The project builds with these versions, except argon2 and webauthn-rs, which are not used yet. `Cargo.lock` and
+The project builds with these versions, except argon2, which is not used. `Cargo.lock` and
 `package-lock.json` hold the exact versions in use.
 
 ## Feature examples

@@ -8,7 +8,7 @@ use chacha20poly1305::{
     aead::{Aead, Payload},
 };
 use chrono::NaiveDate;
-use domain::message::Author;
+use domain::message::{Author, MessageKind};
 use thiserror::Error;
 use uuid::Uuid;
 use zeroize::Zeroizing;
@@ -35,9 +35,10 @@ pub enum Field {
     WhatHappened,
     WhereAndWhen,
     ReporterIdentity,
-    /// Everything about the message is included, so that it cannot change place, sender or date.
+    /// Everything about the message is included, so that it cannot change place, sender, kind or date.
     Message {
         author: Author,
+        kind: MessageKind,
         number: i32,
         sent_on: NaiveDate,
     },
@@ -51,6 +52,7 @@ impl Field {
             Self::ReporterIdentity => "reporter_identity".into(),
             Self::Message {
                 author,
+                kind,
                 number,
                 sent_on,
             } => {
@@ -58,7 +60,13 @@ impl Field {
                     Author::Reporter => "reporter",
                     Author::CaseHandler => "case_handler",
                 };
-                format!("message/{author}/{number}/{sent_on}").into()
+                let kind = match kind {
+                    // Also the format from before messages had kinds, so that older ones can still be read.
+                    MessageKind::Message => "message",
+                    MessageKind::Acknowledgement => "acknowledgement",
+                    MessageKind::Feedback => "feedback",
+                };
+                format!("{kind}/{author}/{number}/{sent_on}").into()
             }
         }
     }
@@ -260,22 +268,28 @@ mod tests {
     }
 
     #[test]
-    fn a_message_cannot_change_position_author_or_date() {
+    fn a_message_cannot_change_position_author_kind_or_date() {
         let (key, _) = master("01")
             .create_case_key(Uuid::new_v4(), CODE, day(10))
             .unwrap();
-        let field = |author, number, sent_on| Field::Message {
+        let field = |author, kind, number, sent_on| Field::Message {
             author,
+            kind,
             number,
             sent_on,
         };
-        let original = field(Author::Reporter, 1, day(15));
+        let (handler, ordinary) = (Author::CaseHandler, MessageKind::Message);
+        let original = field(handler, ordinary, 1, day(15));
+        // Messages that were stored before kinds existed depend on this exact format.
+        assert_eq!(original.name(), "message/case_handler/1/2027-01-15");
         let encrypted = key.encrypt(original, "Hi").unwrap();
         assert!(key.decrypt(original, &encrypted).is_ok());
         for changed in [
-            field(Author::Reporter, 2, day(15)),
-            field(Author::CaseHandler, 1, day(15)),
-            field(Author::Reporter, 1, day(16)),
+            field(handler, ordinary, 2, day(15)),
+            field(Author::Reporter, ordinary, 1, day(15)),
+            field(handler, MessageKind::Acknowledgement, 1, day(15)),
+            field(handler, MessageKind::Feedback, 1, day(15)),
+            field(handler, ordinary, 1, day(16)),
         ] {
             assert!(key.decrypt(changed, &encrypted).is_err());
         }

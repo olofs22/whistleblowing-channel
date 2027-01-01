@@ -2,14 +2,18 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { sendMessage, viewCase } from '../../api/functions';
-import { ReporterCase } from '../../api/models';
+import { CaseMessage, ReporterCase } from '../../api/models';
 import { FollowUpPage } from './follow-up-page';
 
 const CASE: ReporterCase = {
   receivedOn: '2027-01-10',
-  acknowledgementDue: '2027-01-17',
-  feedbackDue: '2027-04-17',
-  messages: [{ author: 'case_handler', sentOn: '2027-01-12', text: 'Which warehouse?' }],
+  deadlines: {
+    acknowledgement: { due: '2027-01-17', status: 'open' },
+    feedback: { due: '2027-04-17', status: 'open' },
+  },
+  messages: [
+    { author: 'case_handler', kind: 'message', sentOn: '2027-01-12', text: 'Which warehouse?' },
+  ],
 };
 
 describe('FollowUpPage', () => {
@@ -49,12 +53,12 @@ describe('FollowUpPage', () => {
     await settle();
   }
 
-  async function openCase(): Promise<void> {
+  async function openCase(shown = CASE): Promise<void> {
     await write('input', 'ABCD-EFGH');
     await submit();
     const request = http.expectOne(viewCase.PATH);
     expect(request.request.body).toEqual({ receiptCode: 'ABCD-EFGH' });
-    request.flush(CASE);
+    request.flush(shown);
     await settle();
   }
 
@@ -64,6 +68,26 @@ describe('FollowUpPage', () => {
     expect(page.textContent).toContain('January 17, 2027');
     expect(page.textContent).toContain('April 17, 2027');
     expect(page.querySelector('ol')?.textContent).toMatch(/Case handler.*Which warehouse\?/s);
+  });
+
+  it('shows when the receipt was confirmed and feedback was given', async () => {
+    await openCase({
+      ...CASE,
+      deadlines: {
+        acknowledgement: { due: '2027-01-17', doneOn: '2027-01-12', status: 'met' },
+        feedback: { due: '2027-04-12', doneOn: '2027-02-01', status: 'met' },
+      },
+      messages: [
+        { author: 'case_handler', kind: 'acknowledgement', sentOn: '2027-01-12', text: 'Thanks' },
+        { author: 'case_handler', kind: 'feedback', sentOn: '2027-02-01', text: 'Stopped' },
+      ],
+    });
+    const dates = page.querySelector('dl')!.textContent;
+    expect(dates).toMatch(/We confirmed.*January 12, 2027.*We told you.*February 1, 2027/s);
+    expect(dates).not.toContain('Last day');
+    const messages = [...page.querySelectorAll('ol li')].map((item) => item.textContent);
+    expect(messages[0]).toMatch(/Confirmation of receipt.*Thanks/s);
+    expect(messages[1]).toMatch(/Feedback.*Stopped/s);
   });
 
   it('asks for a code without calling the service', async () => {
@@ -120,7 +144,12 @@ describe('FollowUpPage', () => {
     expect(request.request.body).toEqual({ receiptCode: 'ABCD-EFGH', text: 'The old one' });
     request.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
-    const sent = { author: 'reporter' as const, sentOn: '2027-01-13', text: 'The old one' };
+    const sent: CaseMessage = {
+      author: 'reporter',
+      kind: 'message',
+      sentOn: '2027-01-13',
+      text: 'The old one',
+    };
     http.expectOne(viewCase.PATH).flush({ ...CASE, messages: [...CASE.messages, sent] });
     await settle();
 

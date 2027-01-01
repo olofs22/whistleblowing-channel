@@ -14,7 +14,8 @@ This project explores how such a channel can be built so that trust does not res
 - **No account.** A receipt code is the only way back to a case.
 - **Honest about limits.** The site says what it cannot protect against, such as an employer's network. It never promises
   complete anonymity.
-- **Deadlines from the statute** are calculated in one place and tested.
+- **Deadlines from the statute** are calculated in one place and tested. Only something the reporter can read counts as
+  an acknowledgement or feedback ([ADR 0012](docs/adr/0012-acknowledgement-and-feedback.md)).
 - **Every important choice is written down** in an [architecture decision record](docs/adr/), with its drawbacks.
 
 It is a portfolio project for private employers. It is not a product, and not legal advice.
@@ -48,15 +49,16 @@ reviewed it. The details are in the [threat model](docs/research/02-security-and
 |------------|-----|
 | Reports in a stolen database cannot be read | Every case has its own key, encrypted with a master key kept outside the database ([ADR 0004](docs/adr/0004-encryption.md)) |
 | Receipt codes cannot be guessed or read | 100 random bits. Only a keyed hash is stored ([ADR 0005](docs/adr/0005-anonymous-reporter.md)) |
-| Changed data is noticed | The encryption covers the receipt code, the dates, and the sender and order of messages. If one is changed in the database, the case gives an error instead of false information ([ADR 0011](docs/adr/0011-bind-case-key-to-receipt-code.md)) |
+| Changed data is noticed | The encryption covers the receipt code, the dates, and the sender, kind and order of messages. If one is changed in the database, the case gives an error instead of false information ([ADR 0011](docs/adr/0011-bind-case-key-to-receipt-code.md)) |
 | Visitors are not traced | No IP address or browser details in logs or database. Only the date of a report is stored, not the time |
 | Hostile content cannot run | Strict Content Security Policy, and no scripts or fonts from other domains |
 | Floods are slowed down | Rate limits, with addresses in memory only. A reporter can send at most 200 messages per case |
 | Shared computers | The back button does not bring back an open case, a report or a receipt code after leaving the site. Tested with an open case, in Chromium only |
 
 **What it does not protect against:** someone who takes over the running server, a monitored device or network, or a report
-whose content reveals who wrote it. Dates and the length of texts can be read in the database, and someone who can write
-to it can delete the last messages of a case without a trace until there is an audit log.
+whose content reveals who wrote it. Dates, the length of texts, and the sender and kind of
+messages can be read in the database. Someone who can write to it can delete the last messages of a case without a trace
+until there is an audit log.
 
 ### Confidentiality
 The Whistleblower Act has a duty of confidentiality about identities (R13), and only designated people may have access (R9).
@@ -84,9 +86,10 @@ An employer that ran the service would be the controller, and would need its own
 
 ## Status
 A reporter can submit a report, open the case with the receipt code, see the deadlines and send messages.
-Invited case handlers can sign in, see their assigned cases and deadlines, read reports and send replies.
+Invited case handlers can sign in, see their assigned cases with the nearest deadline first, read reports, send replies,
+acknowledge receipt and give feedback.
 Still missing:
-- Recording formal acknowledgements and feedback. A reply is a message and does not change either deadline.
+- Reminders before a deadline. A case that nobody is assigned to gets no acknowledgement.
 - Attachments.
 
 ## Documentation
@@ -208,7 +211,7 @@ encryption found a weakness that every check had passed. It was fixed before the
 1. Foundation: workspace, Angular with English and Swedish builds, Docker Compose, CI. **Done.**
 2. Submit a report and receive a receipt code, with encryption. **Done.**
 3. Follow-up with the code, and messages. **Done.**
-4. Case handler view, deadlines, passkeys. **In progress.** Formal acknowledgement and feedback tracking remain.
+4. Case handler view, deadlines, passkeys. **Done.**
 5. Audit log, retention, DPIA template, accessibility review.
 
 ## How AI agents are used

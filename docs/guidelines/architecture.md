@@ -6,18 +6,18 @@
       domain/          entities, state machine, deadlines
       application/     use cases and ports (traits)
       infrastructure/  SQLx, encryption, clock (planned: file storage)
-      api/             Axum routes, DTOs, problem+json (planned: auth)
+      api/             Axum routes, DTOs, problem+json, staff sessions
     web/src/
       locale/          translations (XLIFF)
       app/
         api/           generated client (never edited)
-        core/          site header, not found page, guards (planned: auth, interceptors)
+        core/          site header, not found page, guards
         shared/ui/     presentational components with no domain knowledge
         features/
           home/        public: start page
           report/      public: submit a report
           follow-up/   public: follow up with a receipt code
-          cases/       case handlers (planned)
+          staff/       case handlers: sign in, assigned cases, replies
 
 ## Rules
 1. `domain` does not depend on axum, sqlx or tokio.
@@ -39,19 +39,19 @@ pub trait CaseRepository: Send + Sync {
     fn save(&self, case: &Case) -> impl Future<Output = Result<(), RepoError>> + Send;
 }
 
-pub struct AcknowledgeCase<R, C> {
+pub struct CloseCase<R, C> {
     repo: R,
     clock: C,
 }
 
-impl<R: CaseRepository, C: Clock> AcknowledgeCase<R, C> {
+impl<R: CaseRepository, C: Clock> CloseCase<R, C> {
     pub async fn run(&self, id: CaseId, actor: &CaseHandler) -> Result<(), AppError> {
         let mut case = self.repo.get(id).await?.ok_or(AppError::CaseNotFound)?;
         // Same answer as "does not exist", so the case's existence is not revealed.
         if !case.is_assigned_to(actor) {
             return Err(AppError::CaseNotFound);
         }
-        case.acknowledge(self.clock.today())?;
+        case.close(self.clock.today())?;
         self.repo.save(&case).await?;
         Ok(())
     }

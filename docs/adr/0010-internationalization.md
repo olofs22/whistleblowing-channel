@@ -13,7 +13,8 @@ case handlers work in Sweden. Hard-coded or missing translations are especially 
 - Plurals use ICU expressions. Dates and numbers use Angular's locale-aware pipes.
 - The backend returns no user-facing text. It returns stable codes (`case_not_found`), and the frontend translates them.
 - System messages, such as an acknowledgement, are stored as a template key with parameters and rendered in the reader's
-  language. Free text written by people is never machine-translated.
+  language. Free text written by people is never machine-translated. Changed for acknowledgements by
+  [ADR 0012](0012-acknowledgement-and-feedback.md): they are free text that the case handler sends.
 
 ## Alternatives
 - A runtime library such as Transloco: switches language without a reload, but adds a dependency, and missing keys

@@ -24,6 +24,8 @@ Check the official text before making any compliance claim.
 
 Notes:
 - No acknowledgement is needed if the reporter declined it, or if it could be expected to reveal their identity (Ch. 5 § 8).
+- If the acknowledgement is late, we still count the feedback deadline from 7 days after receipt. This is our design
+  choice ([ADR 0012](../adr/0012-acknowledgement-and-feedback.md)).
 - If the reporter declined the acknowledgement, we still count the feedback deadline from 7 days after receipt. This is our design choice.
 - In the public sector, the Public Access to Information and Secrecy Act (2009:400) replaces Ch. 9 § 1.
   Version 1 therefore targets **private employers**.

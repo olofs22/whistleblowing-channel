@@ -25,7 +25,8 @@ snapshot. The application checks the role, account and case before opening the e
 An expired session, a missing assignment and an unknown case all give the same empty result.
 
 The case list returns readable and damaged cases separately, so that one damaged case does not hide the others.
-A case with a changed or impossible date, or without a case key, is listed by its ID only, without dates, and logged.
+A case with a changed or impossible date, a changed or missing message, or no case key is listed by its ID only, without
+dates, and logged.
 
 The dashboard hides its content when the access check fails. It keeps the open case and an unsent reply until the
 next successful check. An ended session or a removed assignment clears them. If a case cannot be reloaded, the page

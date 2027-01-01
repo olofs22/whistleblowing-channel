@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -14,14 +14,14 @@ import {
 } from '@angular/core';
 import { Api } from '../../api/api';
 import { assignedCases, handlerCase, reply } from '../../api/functions';
-import { AssignedCase, StaffCase } from '../../api/models';
+import { AssignedCase, MessageKind, StaffCase } from '../../api/models';
 import { Button } from '../../shared/ui/button';
 import { TextField } from '../../shared/ui/text-field';
 import { lengthError } from '../../shared/length-error';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, Button, TextField],
+  imports: [DatePipe, NgTemplateOutlet, Button, TextField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:visibilitychange)': 'visibilityChanged()' },
   template: ` @if (unchecked()) {
@@ -67,7 +67,7 @@ import { lengthError } from '../../shared/length-error';
         <button
           class="cursor-pointer font-bold text-brand-700 underline underline-offset-4"
           [disabled]="busy()"
-          (click)="refresh()"
+          (click)="notice.set(''); refresh()"
           i18n="@@desk.refresh"
         >
           Refresh
@@ -120,14 +120,39 @@ import { lengthError } from '../../shared/length-error';
               <dd class="font-bold">{{ entry.receivedOn | date: 'mediumDate' }}</dd>
             </div>
             <div>
-              <dt i18n="@@desk.ack">Confirm receipt by</dt>
-              <dd class="font-bold">{{ entry.acknowledgementDue | date: 'mediumDate' }}</dd>
+              @if (entry.deadlines.acknowledgement.doneOn) {
+                <dt i18n="@@desk.acknowledged">Receipt confirmed</dt>
+              } @else {
+                <dt i18n="@@desk.ack">Confirm receipt by</dt>
+              }
+              <ng-container
+                *ngTemplateOutlet="day; context: { $implicit: entry.deadlines.acknowledgement }"
+              />
             </div>
             <div>
-              <dt i18n="@@desk.feedback">Give feedback by</dt>
-              <dd class="font-bold">{{ entry.feedbackDue | date: 'mediumDate' }}</dd>
+              @if (entry.deadlines.feedback.doneOn) {
+                <dt i18n="@@desk.feedbackGiven">Feedback given</dt>
+              } @else {
+                <dt i18n="@@desk.feedback">Give feedback by</dt>
+              }
+              <ng-container
+                *ngTemplateOutlet="day; context: { $implicit: entry.deadlines.feedback }"
+              />
             </div>
           </dl>
+          <ng-template #day let-deadline>
+            <dd class="font-bold">
+              {{ deadline.doneOn ?? deadline.due | date: 'mediumDate' }}
+              @switch (deadline.status) {
+                @case ('overdue') {
+                  <span class="block text-danger-800" i18n="@@desk.overdue">Overdue</span>
+                }
+                @case ('met_late') {
+                  <span class="block" i18n="@@desk.late">Done late</span>
+                }
+              }
+            </dd>
+          </ng-template>
         </section>
       } @empty {
         @if (!busy() && !error() && !damaged().length) {
@@ -162,6 +187,14 @@ import { lengthError } from '../../shared/length-error';
                 }
                 <span>{{ message.sentOn | date: 'longDate' }}</span>
               </div>
+              @switch (message.kind) {
+                @case ('acknowledgement') {
+                  <p class="font-bold" i18n="@@kind.acknowledgement">Confirmation of receipt</p>
+                }
+                @case ('feedback') {
+                  <p class="font-bold" i18n="@@kind.feedback">Feedback</p>
+                }
+              }
               <p class="mt-2 wrap-anywhere whitespace-pre-wrap">{{ message.text }}</p>
             </li>
           } @empty {
@@ -170,6 +203,43 @@ import { lengthError } from '../../shared/length-error';
         </ol>
         <form class="mt-8" (submit)="$event.preventDefault(); send(item.dates.id)">
           <fieldset [disabled]="busy()">
+            <fieldset class="mb-6">
+              <legend class="font-bold" i18n="@@desk.kind">What are you sending?</legend>
+              <label class="mt-2 flex items-center gap-3">
+                <input
+                  type="radio"
+                  name="kind"
+                  class="size-5 shrink-0 accent-ink"
+                  [checked]="kind() === 'message'"
+                  (change)="choose('message')"
+                />
+                <span i18n="@@desk.kindMessage">A message</span>
+              </label>
+              @if (!item.dates.deadlines.acknowledgement.doneOn) {
+                <label class="mt-2 flex items-center gap-3">
+                  <input
+                    type="radio"
+                    name="kind"
+                    class="size-5 shrink-0 accent-ink"
+                    [checked]="kind() === 'acknowledgement'"
+                    (change)="choose('acknowledgement')"
+                  />
+                  <span i18n="@@desk.kindAcknowledgement"
+                    >Confirmation that the report has been received</span
+                  >
+                </label>
+              }
+              <label class="mt-2 flex items-center gap-3">
+                <input
+                  type="radio"
+                  name="kind"
+                  class="size-5 shrink-0 accent-ink"
+                  [checked]="kind() === 'feedback'"
+                  (change)="choose('feedback')"
+                />
+                <span i18n="@@desk.kindFeedback">Feedback on what has been done and why</span>
+              </label>
+            </fieldset>
             <ui-text-field
               fieldId="reply"
               label="Reply to the reporter"
@@ -199,6 +269,9 @@ export class Dashboard {
   private firstValidCheck = 0;
   readonly sessionEnded = output<void>();
   readonly draft = signal('');
+  private readonly acknowledgementText = $localize`:@@desk.acknowledgementText:We have received your report. You can follow the case and write to us with your receipt code.`;
+  private readonly sentText = $localize`:@@desk.sent:Reply sent.`;
+  protected readonly kind = signal<MessageKind>('message');
   protected readonly selected = signal<StaffCase | null>(null);
   protected readonly cases = signal<AssignedCase[]>([]);
   protected readonly damaged = signal<string[]>([]);
@@ -272,9 +345,26 @@ export class Dashboard {
     this.focus();
   }
 
+  private show(item: StaffCase) {
+    this.selected.set(item);
+    // Someone may have acknowledged the case since the kind was chosen.
+    if (this.kind() === 'acknowledgement' && item.dates.deadlines.acknowledgement.doneOn)
+      this.choose('message');
+  }
+
+  protected choose(kind: MessageKind) {
+    // A warning about an uncertain delivery stays until the messages have been read again.
+    if (this.notice() === this.sentText) this.notice.set('');
+    this.kind.set(kind);
+    if (kind === 'acknowledgement') {
+      if (!this.draft().trim()) this.draft.set(this.acknowledgementText);
+    } else if (this.draft() === this.acknowledgementText) this.draft.set('');
+  }
+
   private clear() {
     this.selected.set(null);
     this.draft.set('');
+    this.kind.set('message');
     this.validation.set(undefined);
     this.notice.set('');
     this.error.set('');
@@ -308,7 +398,7 @@ export class Dashboard {
       if (id) {
         const item = await this.api.invoke(handlerCase, { body: { id } });
         // A check may have closed the case in the meantime.
-        if (this.selected()?.dates.id === id) this.selected.set(item);
+        if (this.selected()?.dates.id === id) this.show(item);
       } else await this.checkAccess();
     } catch (e) {
       this.failed(e);
@@ -350,23 +440,50 @@ export class Dashboard {
       text ? lengthError(text, 5000) : $localize`:@@desk.required:Write a reply first.`,
     );
     if (this.validation()) return;
+    const kind = this.kind();
+    if (!this.confirmed(kind)) return;
     this.busy.set(true);
     try {
-      await this.api.invoke(reply, { body: { id, text } });
+      await this.api.invoke(reply, { body: { id, kind, text } });
       // A check may have closed the case in the meantime.
       if (this.selected()?.dates.id !== id) return;
       this.draft.set('');
-      this.notice.set($localize`:@@desk.sent:Reply sent.`);
+      this.kind.set('message');
+      this.notice.set(this.sentText);
     } catch (e) {
-      if (e instanceof HttpErrorResponse && [401, 404].includes(e.status)) this.failed(e);
-      else
-        this.notice.set(
-          $localize`:@@desk.uncertain:Could not confirm delivery. Refresh the messages before trying again.`,
-        );
-      return;
+      const status = e instanceof HttpErrorResponse ? e.status : 0;
+      if (status !== 409) {
+        if ([401, 404].includes(status)) this.failed(e);
+        else
+          this.notice.set(
+            $localize`:@@desk.uncertain:Could not confirm delivery. Refresh the messages before trying again.`,
+          );
+        return;
+      }
+      if (this.selected()?.dates.id !== id) return;
+      this.choose('message');
+      this.notice.set(
+        $localize`:@@desk.alreadyAcknowledged:Receipt has already been confirmed. Read the messages before you send again.`,
+      );
     } finally {
       this.busy.set(false);
     }
     await this.refresh();
+  }
+
+  /** These can meet a deadline and cannot be withdrawn (ADR 0012). */
+  private confirmed(kind: MessageKind): boolean {
+    switch (kind) {
+      case 'message':
+        return true;
+      case 'acknowledgement':
+        return window.confirm(
+          $localize`:@@desk.confirmAcknowledgement:Send this to confirm that the report has been received? You cannot change or withdraw it.`,
+        );
+      case 'feedback':
+        return window.confirm(
+          $localize`:@@desk.confirmFeedback:Send this as feedback? The case will show that feedback has been given, and you cannot change or withdraw it.`,
+        );
+    }
   }
 }
