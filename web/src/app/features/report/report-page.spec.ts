@@ -95,8 +95,9 @@ describe('ReportPage', () => {
   });
 
   // JavaScript trims U+FEFF, but the server does not.
-  it('sends the report without surrounding whitespace, like the length check', async () => {
+  it('shows and sends the report without surrounding whitespace, like the length check', async () => {
     await goToReview('\uFEFF \n' + 'a'.repeat(20_000) + '\n \uFEFF');
+    expect(page.querySelector('dd span')?.textContent).toBe('a'.repeat(20_000));
     await press('Send the report');
     const request = http.expectOne(submitReport.PATH);
     expect(request.request.body).toMatchObject({ whatHappened: 'a'.repeat(20_000) });

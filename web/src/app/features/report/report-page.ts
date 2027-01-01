@@ -107,7 +107,7 @@ type Step = (typeof STEPS)[number];
                 <dl class="mt-8">
                   <dt class="font-bold" i18n="@@report.review.what">What happened</dt>
                   <dd class="mt-1 mb-6 wrap-break-word">
-                    <span class="whitespace-pre-wrap">{{ whatHappened() }}</span>
+                    <span class="whitespace-pre-wrap">{{ whatHappened().trim() }}</span>
                   </dd>
                   <dt class="font-bold" i18n="@@report.review.where">Where and when</dt>
                   <dd class="mt-1 mb-6 wrap-break-word">
